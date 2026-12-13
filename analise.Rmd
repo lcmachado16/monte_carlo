@@ -491,6 +491,50 @@ desvio-padrão observado acompanha σ(N): as sementes se comportam como amostras
 sorteio. Com N = `r format(min(sem$N), big.mark = ".")`, uma semente isolada pode errar na segunda
 casa decimal, mas a média das `r sem$n[1]` sementes é `r format(round(sem$media[1], 4), nsmall = 4)`.
 
+## Apêndice B: comparação entre ambientes
+
+```{r ambientes-le, include=FALSE}
+outro <- sort(basename(dirname(Sys.glob("dados/fedora/S*/output_resultados.csv"))))
+tem_outro <- length(outro) > 0
+```
+
+`r if (!tem_outro) "Sem dados de um segundo ambiente em dados/fedora/." else "O mesmo plano, com as mesmas sementes, foi medido numa segunda máquina com a mesma configuração (dados/fedora/). Máquina, kernel e compilador mudam juntos: uma diferença de tempo não se atribui só ao sistema operacional."`
+
+```{r ambientes, eval=tem_outro}
+l2 <- readLines(file.path("dados/fedora", outro[1], "ambiente.txt"))
+amb2 <- setNames(sub("^[^=]*=", "", l2), sub("=.*$", "", l2))
+n1 <- sub(" .*", "", amb[[1]][["SO"]]); n2 <- sub(" .*", "", amb2[["SO"]])
+if (n1 == n2) n2 <- paste(n2, "(2ª máquina)")
+itens2 <- c("CPU_MODELO", "SO", "KERNEL", "COMPILADOR", "GOVERNOR", "ENERGIA")
+knitr::kable(data.frame(itens2, unname(amb[[1]][itens2]), unname(amb2[itens2])), col.names = c("Item", n1, n2))
+res2 <- bind_rows(lapply(outro, function(k)
+  read_csv(file.path("dados/fedora", k, "output_resultados.csv"), show_col_types = FALSE) %>% mutate(Sessao = k)))
+pares <- inner_join(res, res2, by = c("Sessao", "Ordem"), suffix = c("", ".2")) %>% filter(Semente == Semente.2)
+resumo2 <- res2 %>% group_by(Versao, N, Threads) %>%
+  summarise(n = n(), media = mean(Tempo_Execucao), dp = sd(Tempo_Execucao), .groups = "drop")
+cmp <- resumo %>% select(Versao, N, Threads, Config, n, media, dp) %>%
+  inner_join(resumo2, by = c("Versao", "N", "Threads"), suffix = c("", ".2")) %>%
+  mutate(razao(media.2, dp.2, n.2, media, dp, n))
+knitr::kable(cmp %>% filter(N == max(N)) %>% arrange(Config) %>% select(Config, media, media.2, r, inf, sup),
+             digits = c(0, 4, 4, 3, 3, 3),
+             col.names = c("Versão", paste("T", n1, "(s)"), paste("T", n2, "(s)"), paste0(n2, "/", n1), "IC inf", "IC sup"))
+sp2 <- resumo2 %>% filter(Versao == "omp") %>%
+  left_join(resumo2 %>% filter(Versao == "seq") %>% select(N, m0 = media, dp0 = dp, n0 = n), by = "N") %>%
+  mutate(razao(m0, dp0, n0, media, dp, n)) %>% rename(S = r)
+ambs <- bind_rows(mutate(sp, Ambiente = n1), mutate(sp2, Ambiente = n2)) %>% filter(N == max(N))
+p9 <- ggplot(ambs, aes(Threads, S, colour = Ambiente, fill = Ambiente)) + marca +
+  geom_abline(slope = 1, intercept = 0, linetype = "dotted", colour = "grey40") +
+  geom_ribbon(aes(ymin = inf, ymax = sup), alpha = .25, colour = NA) +
+  geom_line(linewidth = .8) + geom_point(size = 2) +
+  scale_colour_manual(values = unname(pal)[1:2]) + scale_fill_manual(values = unname(pal)[1:2]) +
+  scale_y_continuous(limits = c(0, NA), expand = expansion(mult = c(0, .05))) +
+  labs(x = "Threads", y = "Speedup S(p)", colour = NULL, fill = NULL,
+       caption = paste0("N = ", format(max(ambs$N), big.mark = "."), ". Pontilhado: ideal S = p."))
+p9; salva(p9, "ambientes.png")
+```
+
+`r if (tem_outro) paste0("O M foi idêntico em ", sum(pares$M == pares$M.2), " das ", nrow(pares), " execuções pareadas. Com N = ", format(max(cmp$N), big.mark = "."), ", a razão mediana entre os tempos (", n2, "/", n1, ") é ", round(median(cmp$r[cmp$N == max(cmp$N)]), 2), ".") else ""`
+
 ## Números e tabelas para o relatório e os slides
 
 ```{r exporta}
@@ -532,6 +576,12 @@ num <- c(
 )
 if (exists("ic")) num["razaoIC"] <- br(median(ic$razao), 1)
 if (!is.na(z_pts)) num["zPontos"] <- br(abs(z_pts), 1)
+if (tem_outro) {
+  s2 <- filter(sp2, N == max(N))
+  num[c("nPares", "mIguais", "ambA", "ambB", "razaoAmb", "SnucB", "SoitoB", "SdozeB")] <- c(
+    nrow(pares), sum(pares$M == pares$M.2), tex(n1), tex(n2), br(median(cmp$r[cmp$N == max(cmp$N)])),
+    br(s2$S[s2$Threads == nuc]), br(s2$S[s2$Threads == 8]), br(s2$S[s2$Threads == logicas]))
+}
 writeLines(knitr::kable(sem %>% transmute(N = format(N, big.mark = "."), n,
                                           media = sprintf("%s $\\pm$ %s", br(media, 5), br(ic, 5)),
                                           dp = br(dp, 5), sigma = br(sigma, 5), dentro = br(dentro, 0)),

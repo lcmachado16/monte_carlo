@@ -257,4 +257,19 @@
   \small O IC da média contém $\pi$ em \nNcobre{} dos \nN{} valores de $N$; o DP observado acompanha $\sigma(N)$
 \end{frame}
 
+\ifdefined\nPares
+\begin{frame}{Comparação entre ambientes}{Mesma configuração, mesmo plano e mesmas sementes: \ambA{} e \ambB}
+  \begin{columns}[c, onlytextwidth]
+    \column{0.60\textwidth}
+      \includegraphics[width=\linewidth]{ambientes.png}
+    \column{0.36\textwidth}
+      \begin{itemize}
+        \item $M$ idêntico em \mIguais{} de \nPares{} execuções
+        \item Tempo \ambB/\ambA{} com $N=10^8$: \razaoAmb{} (mediana)
+        \item Máquina, \textit{kernel} e compilador mudam juntos
+      \end{itemize}
+  \end{columns}
+\end{frame}
+\fi
+
 \end{document}

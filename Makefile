@@ -55,7 +55,7 @@ $(PONTOS_CSV): | $(TARGET)
 pontos: $(PONTOS_CSV)
 
 # Relatorio e slides leem figuras e numeros gerados pelo caderno.
-figuras/numeros.tex: $(RMD_FILE) $(wildcard dados/S*/output_resultados.csv)
+figuras/numeros.tex: $(RMD_FILE) $(wildcard dados/S*/output_resultados.csv dados/fedora/S*/output_resultados.csv)
 	$(MAKE) analise
 relatorio: relatorio/relatorio.tex relatorio/acmart.cls figuras/numeros.tex
 slides: figuras/numeros.tex slides/slides.tex slides/beamerthemeINF.sty slides/logos/inf-logo-fundo-claro.pdf slides/logos/inf-logo-fundo-escuro.pdf

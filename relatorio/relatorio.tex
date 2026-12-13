@@ -314,6 +314,11 @@ Código, scripts, dados brutos de cada sessão e este texto estão no repositór
 as figuras e os números citados aqui, que o \LaTeX{} lê de
 \texttt{figuras/numeros.tex}; \texttt{make relatorio slides} gera os PDFs; e
 \texttt{make tarball} empacota a entrega.
+\ifdefined\nPares
+Numa segunda máquina com a mesma configuração (\ambB{}), o mesmo plano, com as
+mesmas sementes, deu o mesmo $M$ em \mIguais{} das \nPares{} execuções
+(Apêndice~\ref{sec:ambientes}).
+\fi
 
 \section{Uso de inteligência artificial}
 \begin{sloppypar}
@@ -382,5 +387,25 @@ sementes é \piMedioPequeno.
   \small
   \input{../figuras/tab_sementes.tex}
 \end{table}
+
+\ifdefined\nPares
+\section{Comparação entre ambientes}
+\label{sec:ambientes}
+O plano das sessões foi medido também numa segunda máquina com a mesma
+configuração, com \ambB{} no lugar de \ambA{}. Máquina, \textit{kernel} e
+compilador mudam juntos, então uma diferença de tempo não se atribui só ao
+sistema operacional. O $M$ foi idêntico em \mIguais{} das \nPares{} execuções
+pareadas. Com $N=10^8$, a razão mediana entre os tempos (\ambB/\ambA) é
+\razaoAmb{}, e o \textit{speedup} com \nucleos{}, 8 e \logicas{}
+\textit{threads} é \SnucB{}, \SoitoB{} e \SdozeB{} (Figura~\ref{fig:ambientes}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.8\linewidth]{ambientes.png}
+  \caption{\textit{Speedup} com $N=10^8$ nos dois ambientes, com IC de 95\%.}
+  \label{fig:ambientes}
+  \Description{Curvas de speedup dos dois ambientes em função do número de threads.}
+\end{figure}
+\fi
 
 \end{document}

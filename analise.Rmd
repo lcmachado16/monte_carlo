@@ -18,7 +18,7 @@ knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
 suppressPackageStartupMessages({library(dplyr); library(tidyr); library(readr)
                                 library(ggplot2); library(scales)})
 dir.create("figuras", showWarnings = FALSE)
-salva <- function(p, nome) ggsave(file.path("figuras", nome), p, width = 7.5, height = 4.2, dpi = 200)
+salva <- function(p, nome) ggsave(file.path("figuras", nome), p, width = 7.5, height = 4.2, dpi = 200, bg = "white")
 # Paleta categórica validada (slots 1-4, ordem fixa): ver dataviz/palette.md
 pal <- c("1" = "#2a78d6", "2" = "#eb6834", "4" = "#1baf7a", "8" = "#eda100")
 tema <- theme_minimal(base_size = 11) +
@@ -91,6 +91,83 @@ stopifnot(all(checks))
 res <- res %>% mutate(Threads_f = factor(Threads), sigma = sqrt(pi * (4 - pi) / N),
                       z = (Pi_Estimado - pi_ref) / sigma)
 ```
+
+### 4.1 Visão geral da saída: histogramas
+
+Antes de resumir, olhar a saída bruta. Um erro grosseiro (estimativa fora do lugar,
+uma execução muito mais lenta que as outras, uma configuração trocada) aparece aqui
+de imediato, antes de qualquer média.
+
+```{r hist-pi, fig.height=5}
+# π̂ de cada execução, por N. As escalas são livres porque a dispersão cai com N.
+# Linha: π. Cada painel reúne as 4 quantidades de threads (o p não muda a distribuição).
+p_hpi <- ggplot(res, aes(Pi_Estimado)) +
+  geom_histogram(bins = 8, fill = "#86b6ef", colour = "white") +
+  geom_vline(xintercept = pi, colour = "#184f95") +
+  facet_wrap(~N, scales = "free", labeller = lab_N) +
+  scale_y_continuous(expand = expansion(mult = c(0, .05))) +
+  labs(x = "π̂", y = "Execuções")
+p_hpi; salva(p_hpi, "hist_pi.png")
+```
+
+```{r hist-z}
+# Todas as execuções juntas, na mesma escala: z = (π̂ − π)/σ(N) deve seguir a normal
+# padrão (curva). Um viés ou uma dispersão errada desloca ou alarga o histograma.
+p_hz <- ggplot(res, aes(z)) +
+  geom_histogram(aes(y = after_stat(density)), binwidth = 0.5, boundary = 0,
+                 fill = "#86b6ef", colour = "white") +
+  stat_function(fun = dnorm, colour = "#184f95") +
+  scale_y_continuous(expand = expansion(mult = c(0, .05))) +
+  labs(x = "z = (π̂ − π) / σ(N)", y = "Densidade")
+p_hz; salva(p_hz, "hist_z.png")
+```
+
+```{r hist-tempo, fig.height=5}
+# Tempo de cada execução dividido pela mediana da sua configuração (N, p): 1 = típico.
+# Um valor isolado longe de 1 é uma execução atípica, que deve ser investigada.
+res <- res %>% group_by(N, Threads) %>%
+  mutate(T_rel = Tempo_Execucao / median(Tempo_Execucao)) %>% ungroup()
+p_ht <- ggplot(res, aes(T_rel)) +
+  geom_histogram(bins = 12, fill = "#86b6ef", colour = "white") +
+  geom_vline(xintercept = 1, colour = "#184f95") +
+  facet_wrap(~N, scales = "free", labeller = lab_N) +
+  scale_y_continuous(expand = expansion(mult = c(0, .05))) +
+  labs(x = "Tempo / mediana da configuração (N, p)", y = "Execuções")
+p_ht; salva(p_ht, "hist_tempo.png")
+atipicas <- res %>% filter(T_rel > 1.5 | T_rel < 0.67)
+```
+
+Execuções com tempo mais de 50% acima ou abaixo da mediana da sua configuração:
+**`r nrow(atipicas)`** de `r nrow(res)`.
+
+```{r pontos, fig.height=4.6, eval=file.exists("dados/pontos.csv")}
+# Pontos de uma execução pequena (make pontos). x e y devem ser uniformes em [-1, 1]:
+# o histograma de cada coordenada deve ficar perto da linha da contagem esperada.
+pts <- read_csv("dados/pontos.csv", show_col_types = FALSE)
+circ <- tibble(a = seq(0, 2 * pi, length.out = 400), x = cos(a), y = sin(a))
+p_pts <- ggplot(pts, aes(X, Y)) +
+  geom_point(aes(colour = factor(Dentro, labels = c("fora", "dentro"))), size = .35) +
+  geom_path(data = circ, aes(x, y), colour = "grey20") +
+  coord_equal(xlim = c(-1, 1), ylim = c(-1, 1), expand = FALSE) +
+  scale_colour_manual(values = c(fora = "#eb6834", dentro = "#2a78d6")) +
+  labs(x = "x", y = "y", colour = NULL,
+       title = sprintf("N = %d, π̂ = %.4f", nrow(pts), 4 * mean(pts$Dentro)))
+p_pts; salva(p_pts, "pontos.png")
+classes <- 20
+p_unif <- pts %>% pivot_longer(c(X, Y), names_to = "coordenada", values_to = "valor") %>%
+  ggplot(aes(valor)) +
+  geom_histogram(binwidth = 2 / classes, boundary = -1, fill = "#86b6ef", colour = "white") +
+  geom_hline(yintercept = nrow(pts) / classes, linetype = "dashed", colour = "#184f95") +
+  facet_wrap(~coordenada) +
+  scale_x_continuous(limits = c(-1, 1)) +
+  scale_y_continuous(expand = expansion(mult = c(0, .05))) +
+  labs(x = "Valor sorteado", y = "Pontos por classe")
+p_unif; salva(p_unif, "hist_xy.png")
+qui <- sapply(c("X", "Y"), function(v) chisq.test(table(cut(pts[[v]], seq(-1, 1, length.out = classes + 1),
+                                                            include.lowest = TRUE)))$p.value)
+```
+
+`r if (file.exists("dados/pontos.csv")) sprintf("Teste χ² de uniformidade (%d classes): p = %.3f para x e %.3f para y.", classes, qui[["X"]], qui[["Y"]]) else "Sem dados/pontos.csv: rode make pontos para os gráficos dos pontos."`
 
 ## 5. Precisão de π̂
 

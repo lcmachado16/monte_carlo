@@ -66,9 +66,7 @@ relatorio slides:
 	@echo "Gerado: $@/$@.pdf"
 
 analise: $(RMD_FILE)
-	@for arquivo in $(INPUT_CSV) $(OUTPUT_CSV) dados/ambiente.txt; do \
-		test -s "$$arquivo" || { echo "Falta $$arquivo. Restaure a coleta ou execute make run."; exit 1; }; \
-	done
+	@ls dados/S*/output_resultados.csv > /dev/null 2>&1 || { echo "Sem dados: make run SESSAO=1"; exit 1; }
 	mkdir -p relatorio figuras
 	$(RSCRIPT) -e "rmarkdown::render('$(RMD_FILE)', output_dir = 'relatorio')"
 

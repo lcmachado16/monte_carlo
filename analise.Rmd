@@ -1,5 +1,5 @@
 ---
-title: "Estimativa de π por Monte Carlo com OpenMP — Análise parcial (Entrega 2)"
+title: "Estimativa de π por Monte Carlo com OpenMP — Análise (Etapa 3)"
 author: "Lucas Machado"
 output:
   html_document:
@@ -12,6 +12,7 @@ output:
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
                       fig.width = 7.5, fig.height = 4.2, dpi = 110)
+options(scipen = 999)
 ```
 
 ```{r pacotes, include=FALSE}
@@ -28,67 +29,72 @@ lab_N <- labeller(N = function(x) paste0("N = ", formatC(as.numeric(x), format =
 
 ## 1. Objetivo
 
-Este documento é o caderno de análise (programação literal) da Entrega 2: ele lê os CSVs
-produzidos pelo pipeline (`make run`), valida os dados e analisa (i) a **precisão** de π̂ em
-função de N e (ii) o **desempenho** (tempo, speedup, eficiência) em função de N e do número de
-threads, conforme as métricas definidas na Entrega 1. Tudo que aparece em número no texto é
-calculado a partir dos dados. O comando `make analise` regenera o caderno.
+Caderno de análise da Etapa 3: lê as sessões medidas (`dados/S<k>/`), valida os dados e
+analisa (i) a **precisão** de π̂ em função de N e (ii) o **desempenho** (tempo, speedup,
+eficiência) das versões sequencial e paralela, conforme as métricas da Entrega 1. Todo número
+do texto é calculado a partir dos dados; `make analise` regenera o caderno.
 
 ## 2. Ambiente experimental
 
-O ambiente é lido de `dados/ambiente.txt`, registrado **no momento da medição** por
-`scripts/registra_ambiente.sh` (e não no momento em que este relatório é gerado, que pode ser
-em outra máquina).
+Registrado por `scripts/registra_ambiente.sh` no início de cada sessão.
 
 ```{r ambiente}
-amb_linhas <- readLines("dados/ambiente.txt")
-amb <- setNames(sub("^[^=]*=", "", amb_linhas), sub("=.*$", "", amb_linhas))
-knitr::kable(data.frame(Item = names(amb), Valor = unname(amb)))
-nuc <- as.integer(amb[["NUCLEOS_FISICOS"]]); logicas <- as.integer(amb[["CPUS_LOGICAS"]])
+sessoes <- sort(basename(dirname(Sys.glob("dados/S*/output_resultados.csv"))))
+le_amb <- function(k) {
+  l <- readLines(file.path("dados", k, "ambiente.txt"))
+  setNames(sub("^[^=]*=", "", l), sub("=.*$", "", l))
+}
+amb <- lapply(setNames(sessoes, sessoes), le_amb)
+itens <- c("DATA", "CPU_MODELO", "NUCLEOS_FISICOS", "CPUS_LOGICAS", "GOVERNOR", "PERFIL_ENERGIA",
+           "ENERGIA", "LOADAVG_INICIO", "LOADAVG_FIM", "OMP_ENV", "GIT_COMMIT", "GIT_SUJO")
+knitr::kable(data.frame(Item = itens, sapply(amb, function(a) unname(a[itens])), check.names = FALSE))
+nuc <- as.integer(amb[[1]][["NUCLEOS_FISICOS"]]); logicas <- as.integer(amb[[1]][["CPUS_LOGICAS"]])
 ```
 
-Detalhes de medição: o tempo (`omp_get_wtime`) cobre a região paralela inteira (criação das
-threads, geração dos números e classificação dos pontos). Antes da bateria é feita uma execução
-de aquecimento descartada. **O "tempo sequencial" T(1) usado no speedup é o binário OpenMP com
-1 thread**, não uma versão compilada sem OpenMP (ver Limitações).
+O tempo (`std::chrono::steady_clock`) cobre a simulação inteira; cada sessão começa com uma
+execução de aquecimento descartada. A versão sequencial é o mesmo fonte compilado sem OpenMP.
 
 ## 3. Projeto experimental (DOE)
 
 ```{r doe}
-inp <- read_csv("dados/input_experimentos.csv", show_col_types = FALSE)
-inp %>% count(N, Threads, name = "repeticoes") %>%
-  pivot_wider(names_from = Threads, values_from = repeticoes, names_prefix = "p=") %>%
-  knitr::kable(caption = "Repetições por célula do fatorial N × Threads")
+inp <- bind_rows(lapply(sessoes, function(k)
+  read_csv(file.path("dados", k, "input_experimentos.csv"), show_col_types = FALSE) %>% mutate(Sessao = k)))
+ordem_cfg <- c("seq", paste0("p=", sort(unique(inp$Threads))))
+config <- function(versao, p) factor(ifelse(versao == "seq", "seq", paste0("p=", p)), ordem_cfg)
+inp %>% mutate(Config = config(Versao, Threads)) %>%
+  count(N, Config) %>% pivot_wider(names_from = Config, values_from = n) %>%
+  knitr::kable(caption = "Execuções por célula, somando as sessões")
 ```
 
-Fatorial completo com `r n_distinct(inp$N)` valores de N × `r n_distinct(inp$Threads)` valores
-de threads × `r n_distinct(inp$Repeticao)` repetições = **`r nrow(inp)` execuções**, geradas por
-`scripts/gera_layout.R` com semente fixa. A **ordem de execução é aleatória** (coluna `Ordem`),
-de modo que qualquer deriva do sistema (temperatura, processos concorrentes) não se confunda
-com um fator. Cada execução tem uma **semente própria e única** (coluna `Semente`), repassada
-ao C++, que deriva um fluxo independente por thread via `std::seed_seq`.
+Fatorial completo por sessão: versão paralela com `r n_distinct(inp$Threads[inp$Versao == "omp"])`
+valores de threads e sequencial com 1, × `r n_distinct(inp$N)` valores de N ×
+`r n_distinct(inp$Repeticao)` repetições = **`r nrow(inp) / length(sessoes)` execuções por sessão**,
+em **`r length(sessoes)` sessões** (`r paste(sessoes, collapse = ", ")`). A ordem é aleatória e cada
+execução tem semente própria (`scripts/gera_layout.R`).
 
 ## 4. Dados e validação
 
 ```{r dados}
-res <- read_csv("dados/output_resultados.csv", show_col_types = FALSE)
+res <- bind_rows(lapply(sessoes, function(k)
+  read_csv(file.path("dados", k, "output_resultados.csv"), show_col_types = FALSE) %>% mutate(Sessao = k)))
 pi_ref <- pi
-chk <- inp %>% inner_join(res, by = "Ordem", suffix = c("", ".out"))
+chk <- inp %>% inner_join(res, by = c("Sessao", "Ordem"), suffix = c("", ".out"))
 checks <- c(
-  "Nº de execuções = plano"            = nrow(res) == nrow(inp),
-  "Sem valores ausentes"               = !anyNA(res),
+  "Nº de execuções = plano"            = nrow(res) == nrow(inp) && nrow(chk) == nrow(inp),
+  "Sem valores ausentes"               = !anyNA(select(res, -Freq_MHz)),
   "0 ≤ M ≤ N"                          = all(res$M >= 0 & res$M <= res$N),
   "π̂ = 4M/N (consistência)"            = all(abs(res$Pi_Estimado - 4 * res$M / res$N) < 1e-8),
-  "Execuções batem com o plano (N, p, rep, semente)" =
-    all(chk$N == chk$N.out & chk$Threads == chk$Threads.out &
+  "Execuções batem com o plano (versão, N, p, rep, semente)" =
+    all(chk$Versao == chk$Versao.out & chk$N == chk$N.out & chk$Threads == chk$Threads.out &
         chk$Repeticao == chk$Repeticao.out & chk$Semente == chk$Semente.out),
   "Threads reais = threads pedidas"    = all(res$Threads == res$Threads_Reais),
-  "Sementes únicas"                    = !anyDuplicated(res$Semente)
+  "Sequencial só com 1 thread"         = all(res$Threads[res$Versao == "seq"] == 1),
+  "Sementes únicas (todas as sessões)" = !anyDuplicated(res$Semente)
 )
-knitr::kable(data.frame(Verificacao = names(checks), OK = ifelse(checks, "✔", "✘")))
+knitr::kable(data.frame(Verificacao = names(checks), OK = unname(ifelse(checks, "✔", "✘"))))
 stopifnot(all(checks))
-res <- res %>% mutate(Threads_f = factor(Threads), sigma = sqrt(pi * (4 - pi) / N),
-                      z = (Pi_Estimado - pi_ref) / sigma)
+res <- res %>% mutate(Config = config(Versao, Threads),
+                      sigma = sqrt(pi * (4 - pi) / N), z = (Pi_Estimado - pi_ref) / sigma)
 ```
 
 ### 4.1 Visão geral da saída: histogramas
@@ -118,14 +124,14 @@ p_hz; salva(p_hz, "hist_z.png")
 ```
 
 ```{r hist-tempo, fig.height=5}
-res <- res %>% group_by(N, Threads) %>%
+res <- res %>% group_by(Versao, N, Threads) %>%
   mutate(T_rel = Tempo_Execucao / median(Tempo_Execucao)) %>% ungroup()
 p_ht <- ggplot(res, aes(T_rel)) +
   geom_histogram(bins = 12, fill = "#86b6ef", colour = "white") +
   geom_vline(xintercept = 1, colour = "#184f95") +
   facet_wrap(~N, scales = "free", labeller = lab_N) +
   scale_y_continuous(expand = expansion(mult = c(0, .05))) +
-  labs(x = "Tempo / mediana da configuração (N, p)", y = "Execuções")
+  labs(x = "Tempo / mediana da configuração (versão, N, p)", y = "Execuções")
 p_ht; salva(p_ht, "hist_tempo.png")
 atipicas <- res %>% filter(T_rel > 1.5 | T_rel < 0.67)
 ```
@@ -168,7 +174,7 @@ erro absoluto médio esperado é σ·√(2/π). Logo, o erro deve cair com **N^�
 decimal a mais custa 100× mais pontos.
 
 ```{r precisao}
-teo <- tibble(N = 10^seq(4, 9, length.out = 100)) %>%
+teo <- tibble(N = 10^seq(4, 8, length.out = 100)) %>%
   mutate(esp = sqrt(pi * (4 - pi) / N) * sqrt(2 / pi))
 medio <- res %>% group_by(N) %>% summarise(Erro_Abs = mean(Erro_Abs), .groups = "drop")
 p1 <- ggplot(res, aes(N, Erro_Abs)) +
@@ -184,7 +190,7 @@ p1; salva(p1, "erro_vs_N.png")
 ```{r modelo-erro}
 m_err <- lm(log10(Erro_Abs) ~ log10(N), data = res)
 ci <- confint(m_err)["log10(N)", ]
-zres <- res %>% group_by(Threads) %>%
+zres <- res %>% group_by(Config) %>%
   summarise(n = n(), media_z = mean(z), dp_z = sd(z), `|z|>2` = sum(abs(z) > 2), .groups = "drop")
 knitr::kable(zres, digits = 2, caption = "Erro padronizado z = (π̂−π)/σ(N), esperado: média≈0, dp≈1")
 ```
@@ -202,107 +208,161 @@ um mesmo N.
 ### 6.1 Tempo de execução
 
 ```{r tempo}
-resumo <- res %>% group_by(N, Threads) %>%
+resumo <- res %>% group_by(Versao, N, Threads, Config) %>%
   summarise(n = n(), media = mean(Tempo_Execucao), mediana = median(Tempo_Execucao),
             dp = sd(Tempo_Execucao), cv_pct = 100 * dp / media, .groups = "drop")
-
-
-knitr::kable(
-  resumo,
-  digits    = c(0, 0, 0, 5, 5, 5, 1),
-  format.args = list(big.mark = ".", decimal.mark = ","),
-  col.names = c("N", "Threads", "n", "Média (s)", "Mediana (s)", "DP (s)", "CV (%)")
-)
-             
-p2 <- ggplot(res, aes(Threads, Tempo_Execucao, colour = Threads_f)) +
-  geom_point(size = 2, alpha = .7) +
-  stat_summary(aes(group = 1), fun = mean, geom = "line", colour = "grey35", linewidth = .6) +
+knitr::kable(resumo %>% arrange(N, Config) %>% select(N, Config, n, media, mediana, dp, cv_pct),
+  digits = c(0, 0, 0, 5, 5, 5, 1), format.args = list(big.mark = ".", decimal.mark = ","),
+  col.names = c("N", "Versão", "n", "Média (s)", "Mediana (s)", "DP (s)", "CV (%)"))
+seq_t <- resumo %>% filter(Versao == "seq")
+p2 <- ggplot(filter(res, Versao == "omp"), aes(Threads, Tempo_Execucao)) +
+  geom_hline(data = seq_t, aes(yintercept = media), linetype = "dashed", colour = "#eb6834") +
+  geom_point(colour = "#2a78d6", size = 1.6, alpha = .5) +
+  stat_summary(fun = mean, geom = "line", colour = "grey35", linewidth = .6) +
   facet_wrap(~N, scales = "free_y", labeller = lab_N) +
-  scale_x_continuous(breaks = unique(res$Threads)) +
-  scale_colour_manual(values = pal, guide = "none") +
-  labs(x = "Threads", y = "Tempo (s)")
+  scale_x_continuous(breaks = sort(unique(res$Threads))) +
+  scale_y_continuous(limits = c(0, NA), expand = expansion(mult = c(0, .05))) +
+  labs(x = "Threads", y = "Tempo (s)", caption = "Tracejado: média da versão sequencial.")
 p2; salva(p2, "tempo_vs_threads.png")
 ```
 
-### 6.2 Speedup e eficiência
+### 6.2 Speedup e eficiência sobre a versão sequencial
 
-S(p) = T(1)/T(p) e E(p) = S(p)/p, sobre as médias por (N, p). O IC95% do speedup usa o método
-delta sobre os erros-padrão das médias.
+S(p) = T_seq / T_omp(p) e E(p) = S(p)/p, como definidos na Entrega 1, sobre as médias por N.
+O IC95% usa o método delta sobre os erros-padrão das duas médias.
 
 ```{r speedup}
-base <- resumo %>% filter(Threads == 1) %>% select(N, m1 = media, dp1 = dp, n1 = n)
-sp <- resumo %>% left_join(base, by = "N") %>%
-  mutate(S = m1 / media,
-         se_S = S * sqrt((dp1 / sqrt(n1) / m1)^2 + (dp / sqrt(n) / media)^2),
-         E = S / Threads, Mpts_s = N / media / 1e6)
-knitr::kable(sp %>% select(N, Threads, S, E, Mpts_s), digits = c(0, 0, 2, 2, 1),
-             col.names = c("N", "Threads", "Speedup", "Eficiência", "Mpontos/s"))
-sp_long <- sp %>% mutate(Threads_f = factor(Threads))
+razao <- function(m_a, dp_a, n_a, m_b, dp_b, n_b) {     # a/b com IC95% (método delta)
+  r <- m_a / m_b; se <- r * sqrt((dp_a / sqrt(n_a) / m_a)^2 + (dp_b / sqrt(n_b) / m_b)^2)
+  tibble(r = r, inf = r - 1.96 * se, sup = r + 1.96 * se)
+}
+base <- seq_t %>% select(N, m0 = media, dp0 = dp, n0 = n)
+sp <- resumo %>% filter(Versao == "omp") %>% left_join(base, by = "N") %>%
+  mutate(razao(m0, dp0, n0, media, dp, n), E = r / Threads, Mpts_s = N / media / 1e6) %>%
+  rename(S = r)
+knitr::kable(sp %>% select(N, Threads, S, inf, sup, E, Mpts_s), digits = c(0, 0, 2, 2, 2, 2, 1),
+             col.names = c("N", "Threads", "Speedup", "IC inf", "IC sup", "Eficiência", "Mpontos/s"))
 marca <- list(geom_vline(xintercept = nuc, linetype = "dashed", colour = "grey55"),
-              scale_x_continuous(breaks = unique(res$Threads)))
-p3 <- ggplot(sp_long, aes(Threads, S)) + marca +
+              scale_x_continuous(breaks = sort(unique(sp$Threads))))
+p3 <- ggplot(sp, aes(Threads, S)) + marca +
   geom_abline(slope = 1, intercept = 0, linetype = "dotted", colour = "grey40") +
-  geom_ribbon(aes(ymin = S - 1.96 * se_S, ymax = S + 1.96 * se_S, group = 1), fill = "#9ec5f4", alpha = .5) +
-  geom_line(colour = "#2a78d6", linewidth = .8) + geom_point(colour = "#2a78d6", size = 2.5) +
-  facet_wrap(~N, labeller = lab_N) + labs(x = "Threads", y = "Speedup S(p)",
-  caption = "Pontilhado: ideal S=p. Tracejado vertical: nº de núcleos físicos.")
-p4 <- ggplot(sp_long, aes(Threads, E)) + marca +
+  geom_ribbon(aes(ymin = inf, ymax = sup), fill = "#9ec5f4", alpha = .5) +
+  geom_line(colour = "#2a78d6", linewidth = .8) + geom_point(colour = "#2a78d6", size = 2) +
+  facet_wrap(~N, labeller = lab_N) +
+  scale_y_continuous(limits = c(0, NA), expand = expansion(mult = c(0, .05))) +
+  labs(x = "Threads", y = "Speedup S(p)",
+       caption = "Pontilhado: ideal S = p. Tracejado vertical: nº de núcleos físicos.")
+p4 <- ggplot(sp, aes(Threads, E)) + marca +
   geom_hline(yintercept = 1, linetype = "dotted", colour = "grey40") +
-  geom_line(colour = "#eb6834", linewidth = .8) + geom_point(colour = "#eb6834", size = 2.5) +
-  facet_wrap(~N, labeller = lab_N) + labs(x = "Threads", y = "Eficiência E(p)")
+  geom_line(colour = "#eb6834", linewidth = .8) + geom_point(colour = "#eb6834", size = 2) +
+  facet_wrap(~N, labeller = lab_N) +
+  scale_y_continuous(limits = c(0, NA), expand = expansion(mult = c(0, .05))) +
+  labs(x = "Threads", y = "Eficiência E(p)")
 p3; p4; salva(p3, "speedup.png"); salva(p4, "eficiencia.png")
 ```
 
+Custo do OpenMP (paralela com 1 thread / sequencial) e ganho do SMT
+(tempo com `r logicas` threads / tempo com `r nuc`), por N:
+
+```{r custos}
+r1 <- resumo %>% filter(Versao == "omp", Threads == 1) %>% left_join(base, by = "N") %>%
+  mutate(razao(media, dp, n, m0, dp0, n0)) %>% select(N, custo = r, c_inf = inf, c_sup = sup)
+smt <- resumo %>% filter(Versao == "omp", Threads %in% c(nuc, logicas)) %>%
+  select(N, Threads, media, dp, n) %>% pivot_wider(names_from = Threads, values_from = c(media, dp, n))
+smt <- smt %>% mutate(razao(.data[[paste0("media_", logicas)]], .data[[paste0("dp_", logicas)]], .data[[paste0("n_", logicas)]],
+                            .data[[paste0("media_", nuc)]], .data[[paste0("dp_", nuc)]], .data[[paste0("n_", nuc)]])) %>%
+  select(N, smt = r, s_inf = inf, s_sup = sup)
+knitr::kable(r1 %>% left_join(smt, by = "N"), digits = c(0, 3, 3, 3, 3, 3, 3),
+             col.names = c("N", "T_omp(1)/T_seq", "IC inf", "IC sup",
+                           sprintf("T(%d)/T(%d)", logicas, nuc), "IC inf", "IC sup"))
+```
+
 ```{r leitura, results='asis'}
-g <- sp %>% filter(N == max(N), Threads == max(Threads))
-p_ <- sp %>% filter(N == min(N), Threads == max(Threads))
-cat(sprintf(paste0("**Leitura (números gerados dos dados).** Para N = %s e %d threads, o speedup é ",
-  "%.2f (eficiência %.0f%%). Para N = %s, o speedup com %d threads é %.2f. A máquina tem %d núcleos ",
-  "físicos e %d CPUs lógicas."), format(g$N, big.mark = ".", scientific = FALSE), g$Threads, g$S, 100 * g$E,
-  format(p_$N, big.mark = ".", scientific = FALSE), p_$Threads, p_$S, nuc, logicas))
+g <- sp %>% filter(N == max(N)) %>% slice_max(S, n = 1)
+f <- sp %>% filter(N == max(N), Threads == nuc)
+cat(sprintf(paste0("**Leitura (números gerados dos dados).** Para N = %s, o maior speedup é %.2f, com %d threads; ",
+  "com %d threads (os núcleos físicos) é %.2f, eficiência de %.0f%%. A máquina tem %d núcleos físicos e %d CPUs lógicas."),
+  format(g$N, big.mark = ".", scientific = FALSE), g$S, g$Threads, nuc, f$S, 100 * f$E, nuc, logicas))
 ```
 
 > ✎ **Interpretação do grupo (preencher/validar).** Expectativa a priori: o laço é
 > *embaraçosamente paralelo* e o estado do `mt19937` (~2,5 KB/thread) cabe no cache L1, então
 > espera-se speedup próximo do ideal **até o nº de núcleos físicos** e saturação depois
-> (SMT/oversubscription). Para N pequeno (10⁴), o custo de criar threads domina o trabalho útil
-> e o speedup tende a ficar abaixo de 1. Hipóteses a confirmar com os gráficos acima: (a) queda
+> (SMT). Para N pequeno (10⁴), o custo de criar threads domina o trabalho útil e o speedup
+> tende a ficar abaixo de 1. Hipóteses a confirmar com os gráficos acima: (a) queda
 > de eficiência além dos núcleos físicos; (b) redução de frequência com mais núcleos ativos;
 > (c) overhead fixo em N pequeno.
 
-### 6.3 Controle experimental: deriva temporal
+### 6.3 Frequência do processador
 
-Como a ordem é aleatória, uma deriva do sistema aparece como ruído, não como viés. Verificação:
-tempo de cada execução normalizado pela média da sua célula (N, p) em função da ordem.
+Frequência média dos núcleos lida logo antes de cada execução (`Freq_MHz`): o estado da
+máquina naquele instante, não a frequência durante a execução.
 
-```{r deriva}
-dr <- res %>% group_by(N, Threads) %>% mutate(rel = Tempo_Execucao / mean(Tempo_Execucao)) %>% ungroup()
-rho <- cor(dr$Ordem, dr$rel, method = "spearman")
-p5 <- ggplot(dr, aes(Ordem, rel)) + geom_hline(yintercept = 1, colour = "grey60") +
-  geom_point(colour = "#2a78d6", alpha = .6) + geom_smooth(se = FALSE, colour = "#eb6834", method = "loess", formula = y ~ x) +
-  labs(x = "Ordem de execução", y = "Tempo / média da célula")
-p5; salva(p5, "deriva.png")
+```{r frequencia, eval=any(!is.na(res$Freq_MHz))}
+p6 <- ggplot(filter(res, N == max(N)), aes(Config, Freq_MHz)) +
+  geom_boxplot(fill = "#cfe1f7", colour = "#2a78d6", outlier.size = .8) +
+  scale_y_continuous(limits = c(0, NA), expand = expansion(mult = c(0, .05))) +
+  labs(x = "Versão", y = "Frequência média (MHz)", caption = sprintf("N = %s.", format(max(res$N), big.mark = ".")))
+p6; salva(p6, "frequencia.png")
 ```
 
-Correlação de Spearman entre ordem e tempo relativo: **`r round(rho, 2)`**
-(`r ifelse(abs(rho) < .2, "sem deriva relevante", "há indício de deriva: investigar")`).
+### 6.4 Sessões: replicação de verdade (aula 22)
+
+Execuções seguidas na mesma sessão compartilham o estado da máquina; a variação entre sessões
+mostra quanto um IC calculado só com as execuções de uma sessão subestima a incerteza.
+
+```{r sessoes, eval=length(sessoes) >= 2}
+ses <- res %>% filter(N == max(N)) %>% group_by(Config, Sessao) %>%
+  summarise(media = mean(Tempo_Execucao), n = n(), dp = sd(Tempo_Execucao), .groups = "drop")
+p7 <- ggplot(ses, aes(Config, media, colour = Sessao)) +
+  geom_point(size = 2.2, position = position_dodge(width = .5)) +
+  scale_y_continuous(limits = c(0, NA), expand = expansion(mult = c(0, .05))) +
+  scale_colour_manual(values = unname(pal)) +
+  labs(x = "Versão", y = "Tempo médio (s)", colour = "Sessão",
+       caption = sprintf("N = %s; um ponto por sessão.", format(max(res$N), big.mark = ".")))
+p7; salva(p7, "sessoes.png")
+ic <- res %>% filter(N == max(N)) %>% group_by(Config) %>%
+  summarise(ingenuo = 2 * qt(.975, n() - 1) * sd(Tempo_Execucao) / sqrt(n()), .groups = "drop") %>%
+  left_join(ses %>% group_by(Config) %>%
+              summarise(entre = 2 * qt(.975, n() - 1) * sd(media) / sqrt(n()), media = mean(media), .groups = "drop"),
+            by = "Config") %>%
+  mutate(razao = entre / ingenuo)
+knitr::kable(ic %>% select(Config, media, ingenuo, entre, razao), digits = c(0, 4, 4, 4, 1),
+             col.names = c("Versão", "Média (s)", "Largura IC95% (execuções)",
+                           "Largura IC95% (médias das sessões)", "Razão"))
+```
+
+### 6.5 Controle experimental: deriva temporal
+
+Como a ordem é aleatória, uma deriva do sistema aparece como ruído, não como viés. Verificação:
+tempo de cada execução normalizado pela média da sua célula, em função da ordem, por sessão.
+
+```{r deriva}
+dr <- res %>% group_by(Sessao, Versao, N, Threads) %>%
+  mutate(rel = Tempo_Execucao / mean(Tempo_Execucao)) %>% ungroup()
+rho <- dr %>% group_by(Sessao) %>% summarise(rho = cor(Ordem, rel, method = "spearman"), .groups = "drop")
+p5 <- ggplot(dr, aes(Ordem, rel)) + geom_hline(yintercept = 1, colour = "grey60") +
+  geom_point(colour = "#2a78d6", alpha = .35, size = .8) +
+  geom_smooth(se = FALSE, colour = "#eb6834", method = "loess", formula = y ~ x) +
+  facet_wrap(~Sessao) + labs(x = "Ordem de execução", y = "Tempo / média da célula")
+p5; salva(p5, "deriva.png")
+knitr::kable(rho, digits = 2, col.names = c("Sessão", "Spearman (ordem × tempo relativo)"))
+```
 
 ## 7. Dificuldades encontradas e soluções
 
 | Dificuldade (identificada na auditoria do pipeline) | Solução |
 |---|---|
 | Sementes `12345 + thread + repeticao` **repetem fluxos** entre repetições (ex.: thread 1 da rep. 1 = thread 0 da rep. 2, mesmo M); repetições não eram independentes e o desvio-padrão ficava subestimado | Semente única por execução (gerada no DOE), `seed_seq` por thread; teste `make test` |
-| Execução em ordem crescente de N/threads: deriva do sistema se confunde com os fatores | Ordem aleatória no DOE + coluna `Ordem` + verificação de deriva (§6.3) |
-| `tail \| while … exit 1` só saía do subshell: falha de execução ainda imprimia "sucesso" | Laço sem pipe, checagem de campos, saída escrita em `.tmp` e promovida só no final |
+| Execução em ordem crescente de N/threads: deriva do sistema se confunde com os fatores | Ordem aleatória no DOE + coluna `Ordem` + verificação de deriva (§6.5) |
+| Laço `while … exit 1` alimentado por `tail` (pipe) só saía do subshell: falha de execução ainda imprimia "sucesso" | Laço sem pipe, checagem de campos, saída escrita em `.tmp` e promovida só no final |
 | `make clean` apagava `dados/` (medições) e `make relatorio` falhava sem regra para o CSV | `clean` preserva `dados/`; `distclean` apaga tudo; CSV só é gerado se não existir |
 | Ambiente não registrado / semente não registrada / saída com 6 dígitos | `registra_ambiente.sh` na hora da medição; `Semente` e `Threads_Reais` no CSV; `setprecision(10)` |
 
 ## 8. Limitações e próximos passos
 
-- T(1) é OpenMP com 1 thread, e não uma versão sequencial pura como prometido na Entrega 1;
-  compilar sem `-fopenmp` (com `#ifdef _OPENMP`) fecharia essa lacuna.
-- Uma única máquina e um único gerador (`mt19937`); sem fixação de threads (`OMP_PROC_BIND`).
-- Para a Etapa 3: modelo linear completo (log T ~ log N + log p), template ACM, `renv.lock`.
+- Uma única máquina e um único gerador (`mt19937`).
+- A frequência é lida antes de cada execução, não durante.
 
 ## 9. Uso de ferramentas de IA (requisito 5.3)
 

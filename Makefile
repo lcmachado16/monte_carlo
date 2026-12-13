@@ -21,7 +21,7 @@ ENTREGA = 03
 AUTOR   = lucas_machado
 TGZ     = $(AUTOR)_$(ENTREGA).tgz
 
-.PHONY: all dirs compile input run rerun pontos analise relatorio slides clean distclean hashes verificar-dados versiona-dados tarball tgz compress
+.PHONY: all dirs compile input run rerun pontos analise relatorio slides clean distclean hashes verificar-dados versiona-dados resumo tarball tgz compress
 
 all: relatorio slides
 
@@ -98,11 +98,16 @@ verificar-dados:
 	@sha256sum $(ARQUIVOS_HASH) | cmp -s - $(MANIFESTO) || { echo "O manifesto nao cobre os arquivos atuais: make hashes"; exit 1; }
 	@echo "Dados e codigo de coleta conferem com $(MANIFESTO)."
 
-# Manifesto e commit dos dados num passo: make versiona-dados MSG="Dados: sessoes 1 a 3"
+# O que foi medido, sessao a sessao (mesmo plano e mesmo codigo: comparaveis).
+resumo:
+	@bash scripts/resumo_dados.sh
+
+# Manifesto e commit dos dados num passo; a mensagem e o resumo das sessoes.
 versiona-dados: hashes
 	git add dados
-	git commit -q -m "$(or $(MSG),Dados e manifesto SHA-256)" -m "SHA-256 de $(MANIFESTO): $$(sha256sum $(MANIFESTO) | cut -d' ' -f1)"
-	@git log --oneline -1
+	{ echo "Dados medidos e manifesto SHA-256"; echo; bash scripts/resumo_dados.sh; echo; \
+	  echo "SHA-256 de $(MANIFESTO): $$(sha256sum $(MANIFESTO) | cut -d' ' -f1)"; } | git commit -q -F -
+	@git log -1 --format=%B
 
 # Tarball de entrega: clone raso do git (so o ultimo commit) mais o que e gerado
 # (PDFs, caderno renderizado e figuras).

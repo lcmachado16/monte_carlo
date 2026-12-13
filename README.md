@@ -18,7 +18,7 @@ make tarball          # lucas_machado_03.tgz para a entrega
 ```
 
 Medir na tomada, com o governor em `performance` e a máquina ociosa. `scripts/mede_sessoes.sh` mede as três sessões, espaçadas em 40 min, e commita cada uma.
-`make versiona-dados MSG="Dados: sessões 1 a 3"` grava `dados/SHA256SUMS` (um hash SHA-256 por arquivo de dados e do código de coleta) e commita; `make verificar-dados` confere. `make rerun SESSAO=k` refaz uma sessão (guarda a anterior como `.anterior`). `make clean` não apaga `dados/`; `make distclean` apaga.
+`make resumo` mostra o que foi medido em cada sessão (sistema, início, intervalo, plano e código; mesmo plano e mesmo código são comparáveis). `make versiona-dados` grava `dados/SHA256SUMS` (um hash SHA-256 por arquivo de dados e do código de coleta) e commita; `make verificar-dados` confere. `make rerun SESSAO=k` refaz uma sessão (guarda a anterior como `.anterior`). `make clean` não apaga `dados/`; `make distclean` apaga.
 
 ## Estrutura
 

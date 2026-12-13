@@ -46,8 +46,8 @@ input: $(INPUT_CSV)
 
 # Resultados so sao gerados se NAO existirem (prerequisitos order-only):
 # mexer em timestamps (git checkout, tar) nunca dispara re-medicao.
-$(OUTPUT_CSV): | $(TARGET) $(INPUT_CSV)
-	bash $(SCRIPT_SHELL)
+$(OUTPUT_CSV): | $(TARGET) $(SEQ) $(INPUT_CSV)
+	SESSAO=$(SESSAO) bash $(SCRIPT_SHELL) $(INPUT_CSV) $(OUTPUT_CSV)
 run: $(OUTPUT_CSV)
 
 # Refazer as medicoes de proposito (guarda a copia anterior).

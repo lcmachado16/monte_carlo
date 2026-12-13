@@ -33,23 +33,26 @@ O ambiente Nix inclui GCC com OpenMP, R, Pandoc e LaTeX. O registro de hardware 
 
 ```sh
 nix develop
-make test      # Confere o efeito da semente sobre a contagem.
-make input     # Prepara o plano em dados/input_experimentos.csv.
-make run       # Executa a bateria se o CSV de resultados ainda não existir.
-make analise   # Renderiza analise.Rmd com os dados coletados.
+make test             # Determinismo, pontos gravados e sequencial == OpenMP com 1 thread.
+make run SESSAO=1     # Gera o plano da sessao 1 e executa as 450 execucoes (~4 min).
+make run SESSAO=2     # Outra sessao, em outro momento (outra ordem, outras sementes).
+make pontos           # Grava os pontos de uma execucao pequena em dados/pontos.csv.
+make analise          # Renderiza analise.Rmd com os dados coletados.
 ```
 
-A análise usa o formato HTML definido no caderno da entrega 02. O alvo `make analise` lê `dados/input_experimentos.csv`, `dados/output_resultados.csv` e `dados/ambiente.txt`, gera `relatorio/analise.html` e grava os gráficos em `figuras/`. Se faltar um arquivo da coleta, o comando informa qual e encerra.
+Cada sessão fica em `dados/S<k>/`: o plano (`input_experimentos.csv`), os resultados (`output_resultados.csv`) e o ambiente da medição (`ambiente.txt`, `lscpu.txt`). O plano de uma sessão só é gerado se não existir, e os resultados só são medidos se ainda não existirem.
 
-Durante as medições, deixe a máquina ociosa. Compile os documentos antes ou depois da bateria, ou em outra máquina. O comando `make rerun` refaz a coleta e guarda o CSV de resultados anterior com o sufixo `.anterior`. Para preservar o ambiente e o plano originais, arquive a pasta de dados antes de repetir a bateria.
+Antes de cada sessão: notebook na tomada, `powerprofilesctl set performance`, outros programas fechados e código commitado. O executor fixa a afinidade (`OMP_PLACES=cores`, `OMP_PROC_BIND=close`) e registra a frequência média dos núcleos antes de cada execução. Depois da sessão, faça o commit dos dados: `git add dados && git commit`.
+
+O comando `make rerun SESSAO=k` refaz as medições de uma sessão e guarda o CSV de resultados anterior com o sufixo `.anterior`.
 
 A execução direta após `make compile` segue a ordem dos argumentos abaixo.
 
 ```sh
-./bin/monte_carlo 1000000 1 3 585766320
+./bin/monte_carlo 1000000 4 3 585766320            # paralela: N, threads, repeticao, semente
+./bin/monte_carlo_seq 1000000 1 3 585766320        # sequencial: sempre 1 thread
+./bin/monte_carlo 10000 4 1 2026 dados/pontos.csv  # grava os pontos (N <= 10^6)
 ```
-
-Os argumentos indicam a quantidade de pontos, o número de threads, a repetição e a semente opcional.
 
 ## Limpeza e empacotamento
 

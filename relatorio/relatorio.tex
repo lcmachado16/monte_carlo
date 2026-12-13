@@ -276,35 +276,70 @@ identifica a linha: o sorteio depende de $N$, de $p$ e da semente.
   \Description{Cinco linhas do plano da sessão 1, em ordem embaralhada.}
 \end{table}
 
-O script \texttt{executor.sh} aciona \texttt{registra\_ambiente.sh} para
-registrar o processador, o compilador, a versão do código e a carga do
-sistema em \texttt{ambiente.txt}. Antes das medições, o executor realiza
-um aquecimento com $10^8$ pontos e uma \textit{thread} e descarta o resultado.
+\subsection{Execução e condições de medição}
+\label{sec:execucao}
 
-Cada linha do plano dá origem a um novo processo. O executor acrescenta
-a ordem de execução à saída do programa e grava as observações no
-arquivo \texttt{output\_resultados.csv}.
-A Tabela~\ref{tab:campos} agrupa os campos de cada linha por finalidade.
+\begin{sloppypar}
+O script \texttt{executor.sh} executa o plano de uma sessão
+(\texttt{make run SESSAO=}$k$). Antes das medições, ele aciona
+\texttt{registra\_ambiente.sh}, que grava em
+\texttt{dados/S}$k$\texttt{/ambiente.txt} o processador, os núcleos e
+CPUs lógicas, o compilador e suas opções, a política de frequência, o
+perfil de energia, se o notebook está na tomada, as variáveis do OpenMP,
+a versão do código (\textit{commit} e alterações pendentes) e a carga do
+sistema; ao fim da sessão, acrescenta a carga final. Em seguida, faz um
+aquecimento com $10^8$ pontos e uma \textit{thread}, cujo resultado é
+descartado.
+\end{sloppypar}
+
+\begin{sloppypar}
+Cada linha do plano dá origem a um novo processo, do binário indicado
+pela coluna \texttt{Versao}. Logo antes de cada execução, o executor lê
+em \texttt{/proc/cpuinfo} a frequência média dos núcleos. A linha
+impressa pelo programa recebe na frente a ordem, a versão e essa
+frequência e vai para \texttt{dados/S}$k$\texttt{/output\_resultados.csv};
+o arquivo só aparece quando a sessão termina sem falhas. A
+Tabela~\ref{tab:campos} agrupa os campos de cada linha por finalidade.
+\end{sloppypar}
 
 \begin{table}[htbp]
   \centering
-  \caption{Campos de uma observação no arquivo de resultados da etapa parcial.}
+  \caption{Campos de uma observação no arquivo de resultados.}
   \label{tab:campos}
   \small
   \begin{tabular}{@{}ll@{}}
     \toprule
     Informação & Campos do arquivo CSV \\
     \midrule
-    Identificação & \texttt{Ordem}, \texttt{Repeticao}, \texttt{Semente} \\
+    Identificação & \texttt{Ordem}, \texttt{Versao}, \texttt{Repeticao}, \texttt{Semente} \\
     Carga e paralelismo & \texttt{N}, \texttt{Threads}, \texttt{Threads\_Reais} \\
     Contagem e estimativa & \texttt{M}, \texttt{Pi\_Estimado} \\
     Erros & \texttt{Erro\_Abs}, \texttt{Erro\_Rel\_Perc} \\
-    Tempo em segundos & \texttt{Tempo\_Execucao} \\
+    Tempo (s) e frequência (MHz) & \texttt{Tempo\_Execucao}, \texttt{Freq\_MHz} \\
     \bottomrule
   \end{tabular}
-  \Description{Onze campos identificam a execução, a carga, a equipe de
-  threads, a contagem de pontos, a estimativa, os erros e o tempo.}
+  \Description{Treze campos identificam a execução, a carga, a equipe de
+  threads, a contagem de pontos, a estimativa, os erros, o tempo e a frequência.}
 \end{table}
+
+\begin{sloppypar}
+O executor também fixa a afinidade das \textit{threads} com
+\texttt{OMP\_PLACES=cores} e \texttt{OMP\_PROC\_BIND=close}: cada
+\textit{thread} fica presa a um núcleo físico, em núcleos vizinhos. Com 8
+ou 12 \textit{threads}, as que excedem os seis núcleos dividem um núcleo
+com outra, pelo SMT. Sem afinidade, o sistema pode mover as
+\textit{threads} entre núcleos durante a execução ou pôr duas no mesmo
+núcleo mesmo com $p\leq6$, o que acrescenta uma variação que não vem dos
+fatores estudados.
+\end{sloppypar}
+
+A etapa parcial mediu com a máquina carregada (carga 4,28 no início) e
+com a política de frequência \texttt{powersave}. Por isso, cada sessão
+agora segue as mesmas condições: notebook na tomada, perfil de energia de
+desempenho (\texttt{powerprofilesctl set performance}), outros programas
+fechados e código sem alterações pendentes. O \texttt{ambiente.txt} de
+cada sessão registra o que de fato valeu, e a frequência por execução
+permite ver se ela caiu com mais núcleos ativos.
 
 \subsection{Conferência de uma observação}
 \label{sec:conferencia}

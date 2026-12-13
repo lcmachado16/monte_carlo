@@ -9,6 +9,11 @@ echo "KERNEL=$(uname -r)"
 echo "COMPILADOR=$(g++ --version | head -1)"
 echo "FLAGS=$(sed -n 's/^CXXFLAGS *= *//p' Makefile | head -1)"
 echo "GOVERNOR=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null || echo n/d)"
+echo "PERFIL_ENERGIA=$(powerprofilesctl get 2>/dev/null || echo n/d)"
+# Na tomada ou na bateria (na bateria a frequencia cai)
+ac=$(cat /sys/class/power_supply/A*/online 2>/dev/null | head -1)
+echo "ENERGIA=$(case "$ac" in 1) echo tomada;; 0) echo bateria;; *) echo n/d;; esac)"
+echo "SESSAO=${SESSAO:-n/d}"
 echo "LOADAVG_INICIO=$(cut -d' ' -f1-3 /proc/loadavg)"
 echo "OMP_ENV=$(env | grep '^OMP_' | tr '\n' ' ')"
 echo "FLAKE_LOCK_SHA256=$(sha256sum flake.lock 2>/dev/null | cut -c1-16 || echo n/d)"

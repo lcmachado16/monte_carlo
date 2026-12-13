@@ -17,3 +17,4 @@ dados/**/*.tmp
 .Rhistory
 .RData
 .DS_Store
+.tarball/

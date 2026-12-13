@@ -78,11 +78,15 @@ clean:
 distclean: clean
 	rm -rf dados/
 
-# Tarball de entrega: o que esta no git (codigo, dados, fontes) mais o que e gerado
+# Tarball de entrega: clone raso do git (so o ultimo commit) mais o que e gerado
 # (PDFs, caderno renderizado e figuras).
 GERADOS = $(wildcard relatorio/relatorio.pdf slides/slides.pdf relatorio/analise.html figuras/*)
 
 tgz compress: tarball
 tarball:
-	tar -czf $(TGZ) --transform 's,^,entrega$(ENTREGA)/,' $$(git ls-files) $(GERADOS)
-	@echo "Gerado: $(TGZ) ($$(tar -tzf $(TGZ) | wc -l) arquivos)"
+	@git diff --quiet HEAD || echo "Aviso: ha mudancas nao commitadas; o tarball leva so o ultimo commit."
+	rm -rf .tarball && git clone -q --depth 1 file://$(CURDIR) .tarball/entrega$(ENTREGA)
+	git -C .tarball/entrega$(ENTREGA) remote remove origin
+	$(if $(GERADOS),cp --parents $(GERADOS) .tarball/entrega$(ENTREGA)/)
+	tar -czf $(TGZ) -C .tarball entrega$(ENTREGA) && rm -rf .tarball
+	@echo "Gerado: $(TGZ) ($$(du -h $(TGZ) | cut -f1))"

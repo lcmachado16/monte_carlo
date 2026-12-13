@@ -19,7 +19,7 @@ ENTREGA = 03
 AUTOR   = lucas_machado
 TGZ     = $(AUTOR)_$(ENTREGA).tgz
 
-.PHONY: all dirs compile input run rerun test analise relatorio slides clean distclean compress tgz
+.PHONY: all dirs compile input run rerun test pontos analise relatorio slides clean distclean compress tgz
 
 # Os documentos são independentes da coleta e do ambiente de R.
 all: relatorio slides
@@ -48,6 +48,13 @@ rerun:
 
 test: $(TARGET)
 	bash scripts/teste_rapido.sh
+
+# Pontos sorteados numa execucao pequena (N = 10^4, 4 threads), para os graficos de
+# pontos e de uniformidade. Nao entra na analise de tempo.
+PONTOS_CSV = dados/pontos.csv
+$(PONTOS_CSV): | $(TARGET)
+	./$(TARGET) 10000 4 1 2026 $(PONTOS_CSV) > /dev/null
+pontos: $(PONTOS_CSV)
 
 # Os alvos são .PHONY porque as duas pastas já existem. O latexmk
 # verifica as dependências e faz as passagens necessárias em cada pasta.

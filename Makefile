@@ -75,12 +75,11 @@ clean:
 distclean: clean
 	rm -rf dados/
 
-PROJECT_FILES = Makefile .gitignore README.md flake.nix flake.lock
-ORIGINAIS = analise.Rmd historico
-INCLUIR = $(PROJECT_FILES) $(ORIGINAIS) src scripts relatorio slides $(wildcard dados/*.csv dados/ambiente.txt figuras/*.png)
+# Pacote de entrega: o que esta no git (codigo, dados, fontes) mais o que e gerado
+# (PDFs, caderno renderizado e figuras).
+GERADOS = $(wildcard relatorio/relatorio.pdf slides/slides.pdf relatorio/analise.html figuras/*)
 
 compress: tgz
 tgz:
-	tar -czf $(TGZ) --exclude='.build' --exclude='*.anterior' --exclude='*.tmp' --exclude='*.tgz' \
-		--transform 's,^,entrega$(ENTREGA)/,' $(INCLUIR)
-	@echo "Gerado: $(TGZ)"
+	tar -czf $(TGZ) --transform 's,^,entrega$(ENTREGA)/,' $$(git ls-files) $(GERADOS)
+	@echo "Gerado: $(TGZ) ($$(tar -tzf $(TGZ) | wc -l) arquivos)"

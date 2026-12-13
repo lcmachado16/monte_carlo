@@ -14,7 +14,7 @@ make run SESSAO=1      # compila, gera o plano e mede (450 execuções) em dados
 make pontos            # pontos de uma execução pequena, para os gráficos
 make analise           # relatorio/analise.html e figuras/
 make relatorio slides
-make tgz
+make tarball          # lucas_machado_03.tgz para a entrega
 ```
 
 Medir na tomada, com o governor em `performance` e a máquina ociosa. `scripts/mede_sessoes.sh` mede as três sessões, espaçadas em 40 min, e commita cada uma.

@@ -21,7 +21,7 @@ ENTREGA = 03
 AUTOR   = lucas_machado
 TGZ     = $(AUTOR)_$(ENTREGA).tgz
 
-.PHONY: all dirs compile input run rerun pontos analise relatorio slides clean distclean compress tgz
+.PHONY: all dirs compile input run rerun pontos analise relatorio slides clean distclean tarball tgz compress
 
 all: relatorio slides
 
@@ -75,11 +75,11 @@ clean:
 distclean: clean
 	rm -rf dados/
 
-# Pacote de entrega: o que esta no git (codigo, dados, fontes) mais o que e gerado
+# Tarball de entrega: o que esta no git (codigo, dados, fontes) mais o que e gerado
 # (PDFs, caderno renderizado e figuras).
 GERADOS = $(wildcard relatorio/relatorio.pdf slides/slides.pdf relatorio/analise.html figuras/*)
 
-compress: tgz
-tgz:
+tgz compress: tarball
+tarball:
 	tar -czf $(TGZ) --transform 's,^,entrega$(ENTREGA)/,' $$(git ls-files) $(GERADOS)
 	@echo "Gerado: $(TGZ) ($$(tar -tzf $(TGZ) | wc -l) arquivos)"

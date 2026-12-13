@@ -313,7 +313,10 @@ Código, scripts, dados brutos de cada sessão e este texto estão no repositór
 \texttt{scripts/mede\_sessoes.sh}) mede; \texttt{make analise} gera o caderno,
 as figuras e os números citados aqui, que o \LaTeX{} lê de
 \texttt{figuras/numeros.tex}; \texttt{make relatorio slides} gera os PDFs; e
-\texttt{make tarball} empacota a entrega.
+\texttt{make tarball} empacota a entrega. O arquivo \texttt{dados/SHA256SUMS}
+guarda o \textit{hash} SHA-256 de cada arquivo de dados e do código de coleta;
+\texttt{make verificar-dados} confere, e o \textit{tarball} só é gerado se
+conferir.
 \ifdefined\nPares
 Numa segunda máquina com a mesma configuração (\ambB{}), o mesmo plano, com as
 mesmas sementes, deu o mesmo $M$ em \mIguais{} das \nPares{} execuções

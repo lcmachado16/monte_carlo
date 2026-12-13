@@ -21,7 +21,7 @@ ENTREGA = 03
 AUTOR   = lucas_machado
 TGZ     = $(AUTOR)_$(ENTREGA).tgz
 
-.PHONY: all dirs compile input run rerun pontos analise relatorio slides clean distclean tarball tgz compress
+.PHONY: all dirs compile input run rerun pontos analise relatorio slides clean distclean hashes verificar-dados versiona-dados tarball tgz compress
 
 all: relatorio slides
 
@@ -78,15 +78,43 @@ clean:
 distclean: clean
 	rm -rf dados/
 
+# Manifesto SHA-256, um hash por arquivo: codigo de coleta e dados de todas as sessoes.
+CODIGO_COLETA = src/monte_carlo.cpp scripts/gera_layout.R scripts/executor.sh scripts/registra_ambiente.sh
+SESSOES_MEDIDAS = $(sort $(dir $(wildcard dados/S*/output_resultados.csv dados/fedora/S*/output_resultados.csv)))
+ARQUIVOS_SESSAO = input_experimentos.csv output_resultados.csv ambiente.txt lscpu.txt
+ARQUIVOS_HASH = $(CODIGO_COLETA) $(foreach d,$(SESSOES_MEDIDAS),$(addprefix $(d),$(ARQUIVOS_SESSAO))) $(wildcard dados/pontos.csv)
+MANIFESTO = dados/SHA256SUMS
+
+# Se ja existe manifesto, so regera se os arquivos que ele cobre nao mudaram.
+hashes:
+	@test -n "$(SESSOES_MEDIDAS)" || { echo "Nenhuma sessao medida em dados/."; exit 1; }
+	@if test -f $(MANIFESTO); then sha256sum --quiet -c $(MANIFESTO) || exit 1; fi
+	@set -e; tmp=$$(mktemp dados/SHA256SUMS.XXXXXX); sha256sum $(ARQUIVOS_HASH) > "$$tmp"; mv "$$tmp" $(MANIFESTO)
+	@echo "$(MANIFESTO): $$(wc -l < $(MANIFESTO)) arquivos; SHA-256 do manifesto: $$(sha256sum $(MANIFESTO) | cut -c1-16)"
+
+verificar-dados:
+	@test -f $(MANIFESTO) || { echo "Falta $(MANIFESTO): make hashes"; exit 1; }
+	@sha256sum --quiet -c $(MANIFESTO)
+	@sha256sum $(ARQUIVOS_HASH) | cmp -s - $(MANIFESTO) || { echo "O manifesto nao cobre os arquivos atuais: make hashes"; exit 1; }
+	@echo "Dados e codigo de coleta conferem com $(MANIFESTO)."
+
+# Manifesto e commit dos dados num passo: make versiona-dados MSG="Dados: sessoes 1 a 3"
+versiona-dados: hashes
+	git add dados
+	git commit -q -m "$(or $(MSG),Dados e manifesto SHA-256)" -m "SHA-256 de $(MANIFESTO): $$(sha256sum $(MANIFESTO) | cut -d' ' -f1)"
+	@git log --oneline -1
+
 # Tarball de entrega: clone raso do git (so o ultimo commit) mais o que e gerado
 # (PDFs, caderno renderizado e figuras).
 GERADOS = $(wildcard relatorio/relatorio.pdf slides/slides.pdf relatorio/analise.html figuras/*)
 
 tgz compress: tarball
-tarball:
+tarball: verificar-dados
 	@test -z "$$(git status --porcelain)" || echo "Aviso: ha arquivos nao commitados (ex.: dados); o tarball leva so o ultimo commit."
 	rm -rf .tarball && git clone -q --depth 1 file://$(CURDIR) .tarball/entrega$(ENTREGA)
 	git -C .tarball/entrega$(ENTREGA) remote remove origin
+	@cmp -s $(MANIFESTO) .tarball/entrega$(ENTREGA)/$(MANIFESTO) && (cd .tarball/entrega$(ENTREGA) && sha256sum --quiet -c $(MANIFESTO)) || \
+	  { rm -rf .tarball; echo "Entrega interrompida: dados e $(MANIFESTO) precisam estar no ultimo commit."; exit 1; }
 	$(if $(GERADOS),cp --parents $(GERADOS) .tarball/entrega$(ENTREGA)/)
 	tar -czf $(TGZ) -C .tarball entrega$(ENTREGA) && rm -rf .tarball
 	@echo "Gerado: $(TGZ) ($$(du -h $(TGZ) | cut -f1))"

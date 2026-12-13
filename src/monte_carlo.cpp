@@ -1,10 +1,7 @@
-// Monte Carlo para estimar pi.
-// O mesmo fonte gera as duas versoes: com -fopenmp, a paralela (bin/monte_carlo);
-// sem -fopenmp, a sequencial pura (bin/monte_carlo_seq), que so aceita Threads = 1.
+// Monte Carlo para estimar pi. Com -fopenmp: versao paralela; sem: sequencial (1 thread).
 // Uso: ./monte_carlo <N> <Threads> <Repeticao> [Semente=12345] [arquivo_pontos.csv]
 // Saida CSV: Repeticao,Threads,N,M,Pi_Estimado,Erro_Abs,Erro_Rel_Perc,Tempo_Execucao,Semente,Threads_Reais
-// Com arquivo_pontos.csv (N <= 10^6), grava cada ponto sorteado: Thread,Indice,X,Y,Dentro.
-// Guardar os pontos custa tempo: execucoes com esse arquivo nao entram na analise de tempo.
+// arquivo_pontos.csv (N <= 10^6): grava Thread,Indice,X,Y,Dentro (nao usar para medir tempo).
 #include <iostream>
 #include <fstream>
 #include <vector>
@@ -17,8 +14,7 @@
 #ifdef _OPENMP
 #include <omp.h>
 #else
-// Versao sequencial: sem OpenMP, os #pragma omp sao ignorados e estas funcoes
-// fazem o papel da biblioteca com uma unica thread (a de numero 0).
+// Sem OpenMP os #pragma sao ignorados; estas funcoes valem para uma unica thread.
 inline void omp_set_num_threads(int) {}
 inline int omp_get_num_threads() { return 1; }
 inline int omp_get_thread_num() { return 0; }
@@ -46,7 +42,6 @@ int main(int argc, char* argv[]) {
         cerr << "Erro: para gravar os pontos, use N <= 1000000" << endl;
         return 1;
     }
-    // Pontos sorteados por cada thread (so com arquivo de pontos)
     struct Ponto { long long i; double x, y; };
     vector<vector<Ponto>> pontos(grava ? num_threads : 0);
 
@@ -55,7 +50,6 @@ int main(int argc, char* argv[]) {
     const double pi_ref = acos(-1.0); // Ground truth: pi = 3.14159265358979323846
     omp_set_num_threads(num_threads);
 
-    // Relogio monotonico, o mesmo nas duas versoes (omp_get_wtime so existe com OpenMP)
     auto t0 = chrono::steady_clock::now();
     #pragma omp parallel reduction(+:M)
     {
@@ -80,7 +74,7 @@ int main(int argc, char* argv[]) {
     }
     double tempo = chrono::duration<double>(chrono::steady_clock::now() - t0).count();
 
-    if (grava) {   // fora do tempo medido
+    if (grava) {
         ofstream f(arq_pontos);
         f << "Thread,Indice,X,Y,Dentro\n" << setprecision(10);
         for (size_t t = 0; t < pontos.size(); ++t)

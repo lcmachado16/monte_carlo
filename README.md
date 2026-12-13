@@ -40,11 +40,7 @@ make pontos           # Grava os pontos de uma execucao pequena em dados/pontos.
 make analise          # Renderiza analise.Rmd com os dados coletados.
 ```
 
-Cada sessão fica em `dados/S<k>/`: o plano (`input_experimentos.csv`), os resultados (`output_resultados.csv`) e o ambiente da medição (`ambiente.txt`, `lscpu.txt`). O plano de uma sessão só é gerado se não existir, e os resultados só são medidos se ainda não existirem.
-
-Antes de cada sessão: notebook na tomada, `powerprofilesctl set performance`, outros programas fechados e código commitado. O executor fixa a afinidade (`OMP_PLACES=cores`, `OMP_PROC_BIND=close`) e registra a frequência média dos núcleos antes de cada execução. Depois da sessão, faça o commit dos dados: `git add dados && git commit`.
-
-O comando `make rerun SESSAO=k` refaz as medições de uma sessão e guarda o CSV de resultados anterior com o sufixo `.anterior`.
+Cada sessão fica em `dados/S<k>/` (plano, resultados e ambiente). Antes de medir: na tomada, `powerprofilesctl set performance`, programas fechados. Depois: `git add dados && git commit`. `make rerun SESSAO=k` refaz uma sessão.
 
 A execução direta após `make compile` segue a ordem dos argumentos abaixo.
 

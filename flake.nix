@@ -49,7 +49,6 @@
           rEnv
           pkgs.pandoc
           texEnv
-          pkgs.emacs-nox   # para os cadernos Org da entrega 02
         ];
 
         shellHook = ''

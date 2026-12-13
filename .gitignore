@@ -1,92 +1,19 @@
-# ============================================================
-# Emacs / Org-mode — arquivos auxiliares
-# ============================================================
-
-# Lock files (quando um buffer aberto está sendo editado)
-.#*
-\#*\#
-
-# Autosave (recuperação após crash do Emacs)
-*~
-\#*#
-*.orig
-
-# Backup automático (gerado por backup-buffer)
-*.~*~
-*~
-
-# Sessões persistentes do Org-babel / ESS / R
-*_region.R
-*.Rhistory
-.RData
-.Rproj.user/
-
-# Diretórios de cache do Org
-.dir-locals-2.el
-.dir-locals.el
-org-timestamps/
-.emacs.d/
-.elpa/
-elpa/
-straight/
-
-# ============================================================
-# Artefatos gerados pela pipeline
-# ============================================================
-
-# Binários compilados
+# Gerados pelo Makefile (make clean remove)
 bin/
-*.o
-*.obj
-*.exe
+figuras/
+relatorio/.build/
+slides/.build/
+relatorio/relatorio.pdf
+slides/slides.pdf
+relatorio/analise.html
+lucas_machado_*.tgz
 
-# Os dados medidos SAO versionados (dados/S<k>/): medicoes nao se regeneram.
-# So os arquivos temporarios do executor ficam de fora.
+# Temporarios do executor (os dados medidos em dados/S<k>/ sao versionados)
 dados/**/*.tmp
 
-# Figuras geradas pelo analise.org
-figuras/
-*.png
-
-# Arquivos de saída do analise.org
-entregas/**/*.pdf
-entregas/**/*.html
-entregas/**/*.tex
-
-docs/**/*.pdf
-docs/**/*.vrb
-docs/**/*.fls
-docs/**/*.nav
-docs/**/*.fdb*
-docs/**/*.snm
-
-# Arquivos intermediários do Org / LaTeX / HTML
-analise.tex
-analise.html
-analise.pdf
-
-*.aux
-*.toc
-*.out
-*.log
-auto/
-
-# ============================================================
-# Sistema / editor
-# ============================================================
-
-.DS_Store
-Thumbs.db
-desktop.ini
+# Editores e sistema
+*~
 *.swp
-*.swo
-.vscode/
-.idea/
-
-# Documentos compilados na etapa 03. Os dois PDFs em slides/logos são fontes.
-/relatorio/.build/
-/slides/.build/
-/relatorio/relatorio.pdf
-/slides/slides.pdf
-/relatorio/analise.html
-/lucas_machado_*.tgz
+.Rhistory
+.RData
+.DS_Store

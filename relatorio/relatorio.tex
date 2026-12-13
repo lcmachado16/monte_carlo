@@ -106,39 +106,24 @@ o ambiente de execução.
 \label{sec:versoes}
 
 \begin{sloppypar}
-A proposta (etapa 01) previa uma implementação sequencial como base de
-comparação, mas a etapa parcial usou o próprio binário OpenMP com uma
-\textit{thread} nesse papel. Agora, o mesmo fonte gera as duas versões.
-Compilado com \texttt{-fopenmp}, ele produz a versão paralela,
-\texttt{bin/monte\_carlo}. Compilado sem essa opção, produz a versão
-sequencial pura, \texttt{bin/monte\_carlo\_seq}: o compilador ignora as
-diretivas \texttt{\#pragma omp}, e três funções substituem as da
-biblioteca OpenMP para uma única \textit{thread}, a de número 0. Não há
-região paralela, divisão do laço nem redução, e a versão sequencial
-recusa pedidos de mais de uma \textit{thread}.
+A proposta previa uma versão sequencial como base de comparação; a etapa
+parcial usou em seu lugar o binário OpenMP com uma \textit{thread}. O
+mesmo fonte, compilado sem \texttt{-fopenmp}, gera agora a versão
+sequencial, \texttt{bin/monte\_carlo\_seq}: as diretivas são ignoradas e
+não há região paralela nem redução. Como a \textit{thread} 0 recebe a
+mesma semente nas duas versões, ambas sorteiam os mesmos pontos (o teste
+confere o $M$), e a diferença de tempo mede só o custo do OpenMP.
 \end{sloppypar}
-
-Como a \textit{thread} 0 recebe a mesma semente nas duas versões, a
-versão sequencial sorteia exatamente os mesmos pontos que a paralela com
-uma \textit{thread}. O teste automático confere que as duas produzem o
-mesmo $M$; a diferença de tempo entre elas mede só o custo do OpenMP.
 
 \subsection{Registro dos pontos sorteados}
 \label{sec:pontos}
 
-Um quinto argumento opcional, o nome de um arquivo CSV, faz o programa
-guardar cada ponto sorteado. Cada linha registra a \textit{thread}, o
-índice da iteração, as coordenadas $x$ e $y$ e se o ponto caiu dentro do
-círculo. Para limitar o tamanho do arquivo, o registro só é aceito com
-$N\leq10^6$. Os pontos ficam em memória durante o sorteio e são escritos
-no arquivo depois da segunda leitura do relógio. Guardá-los, porém, custa
-tempo, por isso essas execuções não entram na análise de desempenho:
-servem para visualizar o método e conferir o sorteio. O alvo
+Um quinto argumento opcional grava cada ponto sorteado num CSV
+(\textit{thread}, índice, $x$, $y$ e se caiu no círculo), com
+$N\leq10^6$. Guardar os pontos custa tempo, então essas execuções só
+servem para visualizar o sorteio, não para medir desempenho;
 \texttt{make pontos} grava os $10^4$ pontos de uma execução com quatro
-\textit{threads} em \texttt{dados/pontos.csv}. O teste automático
-(\texttt{make test}) confere que o arquivo tem $N$ linhas, que o $M$
-recontado nele é igual ao impresso pelo programa e que gravar os pontos
-não altera o sorteio.
+\textit{threads}.
 
 \subsection{Intervalo de medição}
 \label{sec:tempo}
@@ -163,13 +148,9 @@ o cálculo dos erros e a escrita da saída ocorrem após a segunda leitura.
 \subsection{Plano de experimentos: o layout de entrada}
 \label{sec:plano}
 
-As execuções não são escolhidas à mão. Antes das medições, o script
-\texttt{scripts/gera\_layout.R} gera o plano de experimentos, um arquivo
-CSV em que cada linha corresponde a uma execução do programa. O plano é
-um fatorial completo com os fatores e níveis da Tabela~\ref{tab:fatores}:
-a versão paralela é medida com oito quantidades de \textit{threads}, a
-sequencial só com uma, e cada combinação com cinco valores de $N$ e dez
-repetições, o que dá $(8+1)\times5\times10=450$ execuções.
+O script \texttt{scripts/gera\_layout.R} gera o plano de experimentos,
+um CSV com uma linha por execução: um fatorial completo com os fatores da
+Tabela~\ref{tab:fatores}, $(8+1)\times5\times10=450$ execuções.
 
 \begin{table}[htbp]
   \centering
@@ -190,51 +171,24 @@ repetições, o que dá $(8+1)\times5\times10=450$ execuções.
   \Description{Nove combinações de versão e threads, cinco valores de N e dez repetições formam 450 execuções.}
 \end{table}
 
-Os níveis de $p$ vão de 1 a 6, o número de núcleos físicos do processador,
-como previa a proposta, e acrescentam 8 e 12 \textit{threads}, que só
-cabem na máquina com SMT (12 é o número de CPUs lógicas). Em relação à
-etapa parcial, que tinha $N\in\{10^4,10^6,10^8,10^9\}$,
-$p\in\{1,2,4,8\}$ e cinco repetições (80 execuções), o plano ganhou a
-versão sequencial, os valores de $p$ que faltavam, dois valores
-intermediários de $N$ e o dobro de repetições. O $N=10^9$ saiu: com uma
-\textit{thread} ele levava 46~s por execução, e $10^8$ já dá trabalho
-suficiente para medir o ganho do paralelismo.
+Os níveis de $p$ vão até os seis núcleos físicos, como previa a proposta,
+mais 8 e 12 \textit{threads}, que usam o SMT. Em relação à etapa parcial
+($N$ até $10^9$, $p\in\{1,2,4,8\}$, cinco repetições, 80 execuções),
+entraram a versão sequencial, os $p$ que faltavam e o dobro de
+repetições; o $N=10^9$ saiu, porque levava 46~s com uma \textit{thread}.
 
-O plano inteiro é medido em \emph{sessões}, em momentos diferentes.
-Execuções seguidas na mesma hora compartilham o estado da máquina
-(temperatura, frequência, outros processos) e por isso não são réplicas
-independentes; repetir a bateria em outro momento é que mede essa
-variação. A sessão $k$ é gerada com \texttt{SESSAO=}$k$, e seu plano,
-seus resultados e o registro do ambiente ficam na pasta
-\texttt{dados/S}$k$.
+O plano é medido em \emph{sessões}, em momentos diferentes: execuções
+seguidas compartilham o estado da máquina e não são réplicas
+independentes. Na sessão $k$, o script usa a semente $20260809+k$, gera as
+combinações com \texttt{expand.grid}, embaralha a ordem com
+\texttt{sample} (para que uma deriva da máquina não se confunda com os
+fatores) e sorteia sementes distintas com \texttt{sample.int}, sem
+reposição, na faixa $[k\cdot10^9,(k+1)\cdot10^9)$. Plano, resultados e
+ambiente ficam em \texttt{dados/S}$k$, e o plano não é regerado depois
+de medido.
 
-O script segue seis passos:
-\begin{enumerate}
-  \item fixa a semente do plano em $20260809+k$ com \texttt{set.seed}; a
-    mesma sessão produz sempre o mesmo arquivo, e sessões diferentes têm
-    ordens diferentes;
-  \item gera as 400 combinações da versão paralela e as 50 da sequencial
-    com \texttt{expand.grid} e as junta;
-  \item embaralha a ordem das linhas com \texttt{sample}; assim, uma
-    variação lenta da máquina ao longo da sessão se espalha por todas as
-    configurações em vez de se confundir com a versão, $N$ ou $p$;
-  \item sorteia uma semente por linha com \texttt{sample.int}, sem
-    reposição, na faixa $[k\cdot10^9,(k+1)\cdot10^9)$; as sementes são
-    distintas dentro da sessão e entre sessões, e cada execução tem a sua
-    própria sequência de números aleatórios;
-  \item numera as linhas na ordem embaralhada (coluna \texttt{Ordem});
-  \item grava o CSV com \texttt{options(scipen = 999)}, para que os
-    números grandes sejam escritos por extenso, e não como
-    \texttt{1e+08}, que o programa em C++ não leria.
-\end{enumerate}
-O plano de uma sessão só é gerado se ainda não existir: depois de medido,
-ele não muda, mesmo que o script mude.
-
-A Tabela~\ref{tab:layout} descreve as colunas do arquivo, e a
-Tabela~\ref{tab:layout-linhas} mostra as cinco primeiras linhas do plano
-da sessão 1. O executor percorre as linhas na ordem do arquivo, escolhe o
-binário pela versão e chama, por exemplo,
-\texttt{./bin/monte\_carlo N Threads Repeticao Semente}. A repetição só
+As Tabelas~\ref{tab:layout} e~\ref{tab:layout-linhas} mostram as colunas
+do arquivo e as cinco primeiras linhas da sessão 1. A repetição só
 identifica a linha: o sorteio depende de $N$, de $p$ e da semente.
 
 \begin{table}[htbp]
@@ -280,26 +234,14 @@ identifica a linha: o sorteio depende de $N$, de $p$ e da semente.
 \label{sec:execucao}
 
 \begin{sloppypar}
-O script \texttt{executor.sh} executa o plano de uma sessão
-(\texttt{make run SESSAO=}$k$). Antes das medições, ele aciona
-\texttt{registra\_ambiente.sh}, que grava em
-\texttt{dados/S}$k$\texttt{/ambiente.txt} o processador, os núcleos e
-CPUs lógicas, o compilador e suas opções, a política de frequência, o
-perfil de energia, se o notebook está na tomada, as variáveis do OpenMP,
-a versão do código (\textit{commit} e alterações pendentes) e a carga do
-sistema; ao fim da sessão, acrescenta a carga final. Em seguida, faz um
-aquecimento com $10^8$ pontos e uma \textit{thread}, cujo resultado é
-descartado.
-\end{sloppypar}
-
-\begin{sloppypar}
-Cada linha do plano dá origem a um novo processo, do binário indicado
-pela coluna \texttt{Versao}. Logo antes de cada execução, o executor lê
-em \texttt{/proc/cpuinfo} a frequência média dos núcleos. A linha
-impressa pelo programa recebe na frente a ordem, a versão e essa
-frequência e vai para \texttt{dados/S}$k$\texttt{/output\_resultados.csv};
-o arquivo só aparece quando a sessão termina sem falhas. A
-Tabela~\ref{tab:campos} agrupa os campos de cada linha por finalidade.
+O \texttt{executor.sh} roda o plano de uma sessão
+(\texttt{make run SESSAO=}$k$). Antes, grava em \texttt{ambiente.txt} o
+processador, o compilador, a política de frequência, o perfil de energia,
+se o notebook está na tomada, a versão do código e a carga do sistema, e
+faz um aquecimento descartado. Cada linha do plano vira um processo do
+binário indicado em \texttt{Versao}; a saída recebe a ordem, a versão e
+a frequência média dos núcleos lida logo antes
+(Tabela~\ref{tab:campos}).
 \end{sloppypar}
 
 \begin{table}[htbp]
@@ -323,23 +265,14 @@ Tabela~\ref{tab:campos} agrupa os campos de cada linha por finalidade.
 \end{table}
 
 \begin{sloppypar}
-O executor também fixa a afinidade das \textit{threads} com
-\texttt{OMP\_PLACES=cores} e \texttt{OMP\_PROC\_BIND=close}: cada
-\textit{thread} fica presa a um núcleo físico, em núcleos vizinhos. Com 8
-ou 12 \textit{threads}, as que excedem os seis núcleos dividem um núcleo
-com outra, pelo SMT. Sem afinidade, o sistema pode mover as
-\textit{threads} entre núcleos durante a execução ou pôr duas no mesmo
-núcleo mesmo com $p\leq6$, o que acrescenta uma variação que não vem dos
-fatores estudados.
+A afinidade é fixa (\texttt{OMP\_PLACES=cores},
+\texttt{OMP\_PROC\_BIND=close}): uma \textit{thread} por núcleo físico,
+e com 8 ou 12 as excedentes usam o SMT. Sem isso, o sistema pode mover
+\textit{threads} entre núcleos ou juntar duas num núcleo com $p\leq6$.
+Como a etapa parcial mediu com a máquina carregada (carga 4,28) e em
+\texttt{powersave}, cada sessão roda na tomada, em modo de desempenho,
+com os outros programas fechados.
 \end{sloppypar}
-
-A etapa parcial mediu com a máquina carregada (carga 4,28 no início) e
-com a política de frequência \texttt{powersave}. Por isso, cada sessão
-agora segue as mesmas condições: notebook na tomada, perfil de energia de
-desempenho (\texttt{powerprofilesctl set performance}), outros programas
-fechados e código sem alterações pendentes. O \texttt{ambiente.txt} de
-cada sessão registra o que de fato valeu, e a frequência por execução
-permite ver se ela caiu com mais núcleos ativos.
 
 \subsection{Conferência de uma observação}
 \label{sec:conferencia}

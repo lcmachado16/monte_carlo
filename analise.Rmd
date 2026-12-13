@@ -19,7 +19,6 @@ suppressPackageStartupMessages({library(dplyr); library(tidyr); library(readr)
                                 library(ggplot2); library(scales)})
 dir.create("figuras", showWarnings = FALSE)
 salva <- function(p, nome) ggsave(file.path("figuras", nome), p, width = 7.5, height = 4.2, dpi = 200, bg = "white")
-# Paleta categórica validada (slots 1-4, ordem fixa): ver dataviz/palette.md
 pal <- c("1" = "#2a78d6", "2" = "#eb6834", "4" = "#1baf7a", "8" = "#eda100")
 tema <- theme_minimal(base_size = 11) +
   theme(panel.grid.minor = element_blank(), legend.position = "top")
@@ -94,13 +93,10 @@ res <- res %>% mutate(Threads_f = factor(Threads), sigma = sqrt(pi * (4 - pi) / 
 
 ### 4.1 Visão geral da saída: histogramas
 
-Antes de resumir, olhar a saída bruta. Um erro grosseiro (estimativa fora do lugar,
-uma execução muito mais lenta que as outras, uma configuração trocada) aparece aqui
-de imediato, antes de qualquer média.
+A saída bruta, antes de qualquer média: um erro grosseiro aparece aqui de imediato.
 
 ```{r hist-pi, fig.height=5}
-# π̂ de cada execução, por N. As escalas são livres porque a dispersão cai com N.
-# Linha: π. Cada painel reúne as 4 quantidades de threads (o p não muda a distribuição).
+# Escalas livres: a dispersão cai com N. Linha: π.
 p_hpi <- ggplot(res, aes(Pi_Estimado)) +
   geom_histogram(bins = 8, fill = "#86b6ef", colour = "white") +
   geom_vline(xintercept = pi, colour = "#184f95") +
@@ -111,8 +107,7 @@ p_hpi; salva(p_hpi, "hist_pi.png")
 ```
 
 ```{r hist-z}
-# Todas as execuções juntas, na mesma escala: z = (π̂ − π)/σ(N) deve seguir a normal
-# padrão (curva). Um viés ou uma dispersão errada desloca ou alarga o histograma.
+# Todas as execuções na mesma escala; curva: normal padrão.
 p_hz <- ggplot(res, aes(z)) +
   geom_histogram(aes(y = after_stat(density)), binwidth = 0.5, boundary = 0,
                  fill = "#86b6ef", colour = "white") +
@@ -123,8 +118,6 @@ p_hz; salva(p_hz, "hist_z.png")
 ```
 
 ```{r hist-tempo, fig.height=5}
-# Tempo de cada execução dividido pela mediana da sua configuração (N, p): 1 = típico.
-# Um valor isolado longe de 1 é uma execução atípica, que deve ser investigada.
 res <- res %>% group_by(N, Threads) %>%
   mutate(T_rel = Tempo_Execucao / median(Tempo_Execucao)) %>% ungroup()
 p_ht <- ggplot(res, aes(T_rel)) +
@@ -141,8 +134,7 @@ Execuções com tempo mais de 50% acima ou abaixo da mediana da sua configuraç�
 **`r nrow(atipicas)`** de `r nrow(res)`.
 
 ```{r pontos, fig.height=4.6, eval=file.exists("dados/pontos.csv")}
-# Pontos de uma execução pequena (make pontos). x e y devem ser uniformes em [-1, 1]:
-# o histograma de cada coordenada deve ficar perto da linha da contagem esperada.
+# Pontos de make pontos; tracejado: contagem esperada se x e y forem uniformes.
 pts <- read_csv("dados/pontos.csv", show_col_types = FALSE)
 circ <- tibble(a = seq(0, 2 * pi, length.out = 400), x = cos(a), y = sin(a))
 p_pts <- ggplot(pts, aes(X, Y)) +
@@ -208,46 +200,6 @@ um mesmo N.
 ## 6. Desempenho
 
 ### 6.1 Tempo de execução
-
-```{r tabela-tempo}
-library(dplyr)
-library(ggplot2)
-library(knitr)
-library(scales)
-
-# Opção 1: criar coluna com N em milhares
-res <- res %>% mutate(N_k = N / 1000)
-
-resumo <- res %>% 
-  group_by(N, N_k, Threads) %>%
-  summarise(n = n(), media = mean(Tempo_Execucao), 
-            mediana = median(Tempo_Execucao),
-            dp = sd(Tempo_Execucao), 
-            cv_pct = 100 * dp / media, .groups = "drop")
-
-
-
-# Na tabela, formatar N sem notação científica
-knitr::kable(resumo, 
-             digits = c(0, 0, 0, 0, 5, 5, 5, 1),
-             format.args = list(big.mark = ".", decimal.mark = ","),
-             col.names = c("N", "N (milhares)", "Threads", "n", 
-                          "Média (s)", "Mediana (s)", "DP (s)", "CV (%)"))
-
-
-resumo <- resumo |> mutate(N = N / 10000)  # Converter N para milhares para exibição na tabela
-
-## Formatacao pra nao mostrar notacao cientifica em N 
-# Ou converter N para character formatado
-resumo <- resumo %>% mutate(N_fmt = format(N, big.mark = ".", scientific = FALSE))
-
-knitr::kable(resumo %>% select(N_fmt, Threads, n, media, mediana, dp, cv_pct),
-             digits = c(0, 0, 5, 5, 5, 1),
-             col.names = c("N (por 10 milhares)", "Threads", "n", "Média (s)", "Mediana (s)", "DP (s)", "CV (%)"))
-
-
-```
-
 
 ```{r tempo}
 resumo <- res %>% group_by(N, Threads) %>%

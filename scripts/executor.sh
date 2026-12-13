@@ -1,6 +1,5 @@
 #!/bin/bash
-# Executa o plano de uma sessao: bash scripts/executor.sh <entrada.csv> <saida.csv>
-# (normalmente via make run SESSAO=k). Cada linha do plano vira um processo novo.
+# Executa o plano de uma sessao (make run SESSAO=k): uma linha do plano = um processo.
 set -uo pipefail
 export LC_ALL=C   # ponto decimal (em pt_BR o printf do bash esperava virgula)
 INPUT_CSV="${1:-dados/S1/input_experimentos.csv}"
@@ -10,9 +9,7 @@ AMBIENTE="$DIR/ambiente.txt"
 TMP_CSV="${OUTPUT_CSV}.tmp"
 NCOL=10   # colunas impressas pelo programa em C++
 
-# Afinidade fixa: uma thread por nucleo fisico, em nucleos vizinhos; com mais
-# threads que nucleos (8 e 12), as excedentes ocupam a segunda CPU logica (SMT).
-# So vale para o binario paralelo; o sequencial ignora.
+# Afinidade: uma thread por nucleo fisico; com 8 e 12 threads, as excedentes usam o SMT.
 export OMP_PLACES=cores OMP_PROC_BIND=close
 
 [ -f "$INPUT_CSV" ] || { echo "Erro: $INPUT_CSV nao encontrado (make input)."; exit 1; }
@@ -34,12 +31,9 @@ echo "Aquecimento (resultado descartado)..."
 bin/monte_carlo 100000000 1 0 1 > /dev/null || exit 1
 SECONDS=0   # cronometro so conta as execucoes medidas
 
-# done < <(...) evita o subshell do pipe: antes, 'exit 1' dentro de 'tail | while'
-# so saia do subshell e o script ainda imprimia "concluidos com sucesso".
 while IFS=',' read -r ordem versao repeticao threads n semente; do
     ordem=${ordem%$'\r'}; semente=${semente%$'\r'}
     if [ "$versao" = seq ]; then exe=bin/monte_carlo_seq; else exe=bin/monte_carlo; fi
-    # Frequencia media dos nucleos logo antes da execucao (MHz)
     mhz=$(awk '/^cpu MHz/ {s += $4; n++} END {if (n) printf "%.0f", s / n; else print "NA"}' /proc/cpuinfo)
     echo -n "[$ordem/$TOTAL] $versao N=$n Threads=$threads Rep=$repeticao ... "
     if ! resultado=$("$exe" "$n" "$threads" "$repeticao" "$semente"); then

@@ -84,7 +84,7 @@ GERADOS = $(wildcard relatorio/relatorio.pdf slides/slides.pdf relatorio/analise
 
 tgz compress: tarball
 tarball:
-	@git diff --quiet HEAD || echo "Aviso: ha mudancas nao commitadas; o tarball leva so o ultimo commit."
+	@test -z "$$(git status --porcelain)" || echo "Aviso: ha arquivos nao commitados (ex.: dados); o tarball leva so o ultimo commit."
 	rm -rf .tarball && git clone -q --depth 1 file://$(CURDIR) .tarball/entrega$(ENTREGA)
 	git -C .tarball/entrega$(ENTREGA) remote remove origin
 	$(if $(GERADOS),cp --parents $(GERADOS) .tarball/entrega$(ENTREGA)/)

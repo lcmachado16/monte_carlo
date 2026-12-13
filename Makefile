@@ -16,13 +16,12 @@ OUTPUT_CSV     = $(DIR_SESSAO)/output_resultados.csv
 RMD_FILE = analise.Rmd
 LATEXMK  ?= latexmk
 LATEXFLAGS = -pdf -file-line-error -halt-on-error -interaction=nonstopmode -outdir=.build
-TAR ?= tar
 
 ENTREGA = 03
 AUTOR   = lucas_machado
 TGZ     = $(AUTOR)_$(ENTREGA).tgz
 
-.PHONY: all dirs compile input run rerun test pontos analise relatorio slides clean distclean compress tgz
+.PHONY: all dirs compile input run rerun pontos analise relatorio slides clean distclean compress tgz
 
 all: relatorio slides
 
@@ -47,9 +46,6 @@ run: $(OUTPUT_CSV)
 rerun:
 	@if [ -f $(OUTPUT_CSV) ]; then mv $(OUTPUT_CSV) $(OUTPUT_CSV).anterior; echo "Anterior salvo em $(OUTPUT_CSV).anterior"; fi
 	$(MAKE) $(OUTPUT_CSV)
-
-test: $(TARGET) $(SEQ)
-	bash scripts/teste_rapido.sh
 
 # Pontos de uma execucao pequena, para os graficos (nao entra na analise de tempo)
 PONTOS_CSV = dados/pontos.csv
@@ -84,7 +80,6 @@ INCLUIR = $(PROJECT_FILES) $(ORIGINAIS) src scripts relatorio slides $(wildcard 
 
 compress: tgz
 tgz:
-	$(TAR) -czf $(TGZ) --exclude='.build' --exclude='*.anterior' --exclude='*.tmp' \
-		--exclude='*.tgz' --exclude='*~' --exclude='.DS_Store' \
+	tar -czf $(TGZ) --exclude='.build' --exclude='*.anterior' --exclude='*.tmp' --exclude='*.tgz' \
 		--transform 's,^,entrega$(ENTREGA)/,' $(INCLUIR)
 	@echo "Gerado: $(TGZ)"

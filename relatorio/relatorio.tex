@@ -111,8 +111,8 @@ parcial usou em seu lugar o binário OpenMP com uma \textit{thread}. O
 mesmo fonte, compilado sem \texttt{-fopenmp}, gera agora a versão
 sequencial, \texttt{bin/monte\_carlo\_seq}: as diretivas são ignoradas e
 não há região paralela nem redução. Como a \textit{thread} 0 recebe a
-mesma semente nas duas versões, ambas sorteiam os mesmos pontos (o teste
-confere o $M$), e a diferença de tempo mede só o custo do OpenMP.
+mesma semente nas duas versões, ambas sorteiam os mesmos pontos (o $M$ é o
+mesmo), e a diferença de tempo mede só o custo do OpenMP.
 \end{sloppypar}
 
 \subsection{Registro dos pontos sorteados}

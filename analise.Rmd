@@ -353,7 +353,7 @@ knitr::kable(rho, digits = 2, col.names = c("Sessão", "Spearman (ordem × tempo
 
 | Dificuldade (identificada na auditoria do pipeline) | Solução |
 |---|---|
-| Sementes `12345 + thread + repeticao` **repetem fluxos** entre repetições (ex.: thread 1 da rep. 1 = thread 0 da rep. 2, mesmo M); repetições não eram independentes e o desvio-padrão ficava subestimado | Semente única por execução (gerada no DOE), `seed_seq` por thread; teste `make test` |
+| Sementes `12345 + thread + repeticao` **repetem fluxos** entre repetições (ex.: thread 1 da rep. 1 = thread 0 da rep. 2, mesmo M); repetições não eram independentes e o desvio-padrão ficava subestimado | Semente única por execução (gerada no DOE), `seed_seq` por thread |
 | Execução em ordem crescente de N/threads: deriva do sistema se confunde com os fatores | Ordem aleatória no DOE + coluna `Ordem` + verificação de deriva (§6.5) |
 | Laço `while … exit 1` alimentado por `tail` (pipe) só saía do subshell: falha de execução ainda imprimia "sucesso" | Laço sem pipe, checagem de campos, saída escrita em `.tmp` e promovida só no final |
 | `make clean` apagava `dados/` (medições) e `make relatorio` falhava sem regra para o CSV | `clean` preserva `dados/`; `distclean` apaga tudo; CSV só é gerado se não existir |

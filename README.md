@@ -17,7 +17,7 @@ make relatorio slides
 make tgz
 ```
 
-Medir na tomada, com `powerprofilesctl set performance` e a máquina ociosa. Repetir com `SESSAO=2` e `SESSAO=3` em outros momentos.
+Medir na tomada, com o governor em `performance` e a máquina ociosa. `scripts/mede_sessoes.sh` mede as três sessões, espaçadas em 40 min, e commita cada uma.
 `make rerun SESSAO=k` refaz uma sessão (guarda a anterior como `.anterior`). `make clean` não apaga `dados/`; `make distclean` apaga.
 
 ## Estrutura

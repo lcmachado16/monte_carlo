@@ -12,7 +12,7 @@ output:
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
                       fig.width = 7.5, fig.height = 4.2, dpi = 110)
-options(scipen = 999)
+options(scipen = 999, OutDec = ",")
 ```
 
 ```{r pacotes, include=FALSE}
@@ -69,7 +69,7 @@ inp %>% mutate(Config = config(Versao, Threads)) %>%
 Fatorial completo por sessão: versão paralela com `r n_distinct(inp$Threads[inp$Versao == "omp"])`
 valores de threads e sequencial com 1, × `r n_distinct(inp$N)` valores de N ×
 `r n_distinct(inp$Repeticao)` repetições = **`r nrow(inp) / length(sessoes)` execuções por sessão**,
-em **`r length(sessoes)` sessões** (`r paste(sessoes, collapse = ", ")`). A ordem é aleatória e cada
+em **`r length(sessoes)` `r ifelse(length(sessoes) == 1, "sessão", "sessões")`** (`r paste(sessoes, collapse = ", ")`). A ordem é aleatória e cada
 execução tem semente própria (`scripts/gera_layout.R`).
 
 ## 4. Dados e validação
@@ -91,7 +91,7 @@ checks <- c(
   "Sequencial só com 1 thread"         = all(res$Threads[res$Versao == "seq"] == 1),
   "Sementes únicas (todas as sessões)" = !anyDuplicated(res$Semente)
 )
-knitr::kable(data.frame(Verificacao = names(checks), OK = unname(ifelse(checks, "✔", "✘"))))
+knitr::kable(data.frame(Verificação = names(checks), OK = unname(ifelse(checks, "✔", "✘"))))
 stopifnot(all(checks))
 res <- res %>% mutate(Config = config(Versao, Threads),
                       sigma = sqrt(pi * (4 - pi) / N), z = (Pi_Estimado - pi_ref) / sigma)
@@ -149,8 +149,16 @@ p_pts <- ggplot(pts, aes(X, Y)) +
   coord_equal(xlim = c(-1, 1), ylim = c(-1, 1), expand = FALSE) +
   scale_colour_manual(values = c(fora = "#eb6834", dentro = "#2a78d6")) +
   labs(x = "x", y = "y", colour = NULL,
-       title = sprintf("N = %d, π̂ = %.4f", nrow(pts), 4 * mean(pts$Dentro)))
+       title = paste0("N = ", format(nrow(pts), big.mark = "."), ", π̂ = ", format(4 * mean(pts$Dentro), nsmall = 4)))
 p_pts; salva(p_pts, "pontos.png")
+# Instantâneos da mesma execução para os slides: os primeiros k/4 pontos de cada thread.
+pts <- pts %>% group_by(Thread) %>% mutate(local = rank(Indice)) %>% ungroup()
+for (k in c(100, 1000, nrow(pts))) {
+  sub <- filter(pts, local <= k / n_distinct(pts$Thread))
+  q <- p_pts %+% sub + labs(title = paste0("N = ", format(nrow(sub), big.mark = "."),
+                                           ",  π̂ = ", format(round(4 * mean(sub$Dentro), 4), nsmall = 4)))
+  ggsave(sprintf("figuras/pontos_%d.png", k), q, width = 4.2, height = 4.6, dpi = 200, bg = "white")
+}
 classes <- 20
 p_unif <- pts %>% pivot_longer(c(X, Y), names_to = "coordenada", values_to = "valor") %>%
   ggplot(aes(valor)) +
@@ -165,7 +173,7 @@ qui <- sapply(c("X", "Y"), function(v) chisq.test(table(cut(pts[[v]], seq(-1, 1,
                                                             include.lowest = TRUE)))$p.value)
 ```
 
-`r if (file.exists("dados/pontos.csv")) sprintf("Teste χ² de uniformidade (%d classes): p = %.3f para x e %.3f para y.", classes, qui[["X"]], qui[["Y"]]) else "Sem dados/pontos.csv: rode make pontos para os gráficos dos pontos."`
+`r if (file.exists("dados/pontos.csv")) paste0("Teste χ² de uniformidade (", classes, " classes): p = ", round(qui[["X"]], 3), " para x e ", round(qui[["Y"]], 3), " para y.") else "Sem dados/pontos.csv: rode make pontos para os gráficos dos pontos."`
 
 ## 5. Precisão de π̂
 
@@ -192,7 +200,8 @@ m_err <- lm(log10(Erro_Abs) ~ log10(N), data = res)
 ci <- confint(m_err)["log10(N)", ]
 zres <- res %>% group_by(Config) %>%
   summarise(n = n(), media_z = mean(z), dp_z = sd(z), `|z|>2` = sum(abs(z) > 2), .groups = "drop")
-knitr::kable(zres, digits = 2, caption = "Erro padronizado z = (π̂−π)/σ(N), esperado: média≈0, dp≈1")
+knitr::kable(zres, digits = 2, col.names = c("Versão", "n", "Média de z", "DP de z", "|z| > 2"),
+             caption = "Erro padronizado z = (π̂−π)/σ(N); esperado: média 0 e DP 1")
 ```
 
 A inclinação ajustada de log|erro| × log N é **`r round(coef(m_err)[2], 3)`** (IC95%
@@ -280,9 +289,9 @@ knitr::kable(r1 %>% left_join(smt, by = "N"), digits = c(0, 3, 3, 3, 3, 3, 3),
 ```{r leitura, results='asis'}
 g <- sp %>% filter(N == max(N)) %>% slice_max(S, n = 1)
 f <- sp %>% filter(N == max(N), Threads == nuc)
-cat(sprintf(paste0("**Leitura (números gerados dos dados).** Para N = %s, o maior speedup é %.2f, com %d threads; ",
-  "com %d threads (os núcleos físicos) é %.2f, eficiência de %.0f%%. A máquina tem %d núcleos físicos e %d CPUs lógicas."),
-  format(g$N, big.mark = ".", scientific = FALSE), g$S, g$Threads, nuc, f$S, 100 * f$E, nuc, logicas))
+cat(paste0("**Leitura.** Para N = ", format(g$N, big.mark = "."), ", o maior speedup é ", round(g$S, 2),
+  ", com ", g$Threads, " threads; com ", nuc, " threads (os núcleos físicos) é ", round(f$S, 2),
+  ", eficiência de ", round(100 * f$E), "%. A máquina tem ", nuc, " núcleos físicos e ", logicas, " CPUs lógicas."))
 ```
 
 > ✎ **Interpretação do grupo (preencher/validar).** Expectativa a priori: o laço é
@@ -364,7 +373,7 @@ gr <- res %>% filter(Versao == "omp", N >= 1e6) %>%
 m <- lm(log(Tempo_Execucao) ~ log(N) + log(Threads), data = filter(gr, Grupo == grupos[1]))
 coefs <- cbind(Estimativa = coef(m), confint(m))
 rownames(coefs) <- c("β₀", "β_N", "β_p")
-knitr::kable(coefs, digits = 3, caption = sprintf("Coeficientes e IC95%% (R² = %.4f)", summary(m)$r.squared))
+knitr::kable(coefs, digits = 3, caption = paste0("Coeficientes e IC95% (R² = ", round(summary(m)$r.squared, 4), ")"))
 pr <- predict(m, newdata = gr, interval = "prediction")
 gr <- gr %>% mutate(erro_pct = 100 * (Tempo_Execucao / exp(pr[, "fit"]) - 1),
                     dentro = log(Tempo_Execucao) >= pr[, "lwr"] & log(Tempo_Execucao) <= pr[, "upr"])
@@ -384,25 +393,25 @@ par(mfrow = c(1, 2)); plot(m, which = 1:2)
 
 ## 8. Dificuldades encontradas e soluções
 
-| Dificuldade (identificada na auditoria do pipeline) | Solução |
+| Dificuldade | Solução |
 |---|---|
-| Sementes `12345 + thread + repeticao` **repetem fluxos** entre repetições (ex.: thread 1 da rep. 1 = thread 0 da rep. 2, mesmo M); repetições não eram independentes e o desvio-padrão ficava subestimado | Semente única por execução (gerada no DOE), `seed_seq` por thread |
-| Execução em ordem crescente de N/threads: deriva do sistema se confunde com os fatores | Ordem aleatória no DOE + coluna `Ordem` + verificação de deriva (§6.5) |
-| Laço `while … exit 1` alimentado por `tail` (pipe) só saía do subshell: falha de execução ainda imprimia "sucesso" | Laço sem pipe, checagem de campos, saída escrita em `.tmp` e promovida só no final |
-| `make clean` apagava `dados/` (medições) e `make relatorio` falhava sem regra para o CSV | `clean` preserva `dados/`; `distclean` apaga tudo; CSV só é gerado se não existir |
-| Ambiente não registrado / semente não registrada / saída com 6 dígitos | `registra_ambiente.sh` na hora da medição; `Semente` e `Threads_Reais` no CSV; `setprecision(10)` |
+| Sementes da Etapa 2 repetiam fluxos entre repetições (mesmo M) | Semente única por execução, gerada no DOE; `seed_seq` por thread |
+| Execução em ordem crescente: deriva da máquina se confundia com os fatores | Ordem aleatória e verificação de deriva (§6.5) |
+| Etapa 2 medida com a máquina carregada e em `powersave` | Sessões na tomada, governor `performance`, afinidade fixa |
+| Dados brutos da Etapa 2 não foram no pacote | `dados/` versionado; coleta nova em três sessões |
+| Versão sequencial prometida na Etapa 1 não existia | Mesmo fonte compilado sem OpenMP |
 
 ## 9. Limitações
 
 - Uma única máquina e um único gerador (`mt19937`).
 - A frequência é lida antes de cada execução, não durante.
+- O modelo trata as execuções de uma sessão como independentes; a §6.4 mostra quanto isso estreita os intervalos.
 
 ## 10. Uso de ferramentas de IA (requisito 5.3)
 
-- **Agente:** Claude (Anthropic), modelo Sonnet 5.5, em modo agêntico (execução de comandos num sandbox).
-- **Dados fornecidos:** `monte_carlo.cpp`, `executor.sh`, `gera_layout.R`, `Makefile`, e os PDFs da Entrega 1 e do enunciado.
-- **Produzido com auxílio da IA:** correção de sementes no C++, `gera_layout.R`, `executor.sh`, `registra_ambiente.sh`, `Makefile`, este caderno e a tabela da seção 7.
-- **Verificação humana:** *a preencher pelo grupo* (revisão do código, conferência dos gráficos e da interpretação da seção 6.2).
+Claude (Anthropic): Sonnet 5.5 na Etapa 2 e Opus 5.5 na Etapa 3, passo a passo, sem acesso à máquina
+de medição. Cada mudança veio como um commit revisado e aplicado pelo autor, que rodou as medições, conferiu
+os gráficos e revisou a interpretação. Detalhes no relatório, seção de uso de IA.
 
 ## Números e tabelas para o relatório e os slides
 

@@ -16,6 +16,7 @@
 %%    semprogresso   remove a barra de progresso do rodapé
 %%    semlogo        remove o logotipo do rodapé
 %%    fontepadrao    não troca as fontes (mantém as do documento)
+%%    numerocheio    número das divisórias preenchido, em vez de contorno
 %%
 %%  Este trabalho pode ser distribuído e/ou modificado sob as condições
 %%  da LaTeX Project Public License, versão 1.3c ou posterior.
@@ -33,11 +34,13 @@
 \newif\ifinf@progresso   \inf@progressotrue
 \newif\ifinf@logorodape  \inf@logorodapetrue
 \newif\ifinf@fontes      \inf@fontestrue
+\newif\ifinf@numerocheio \inf@numerocheiofalse
 
 \DeclareOptionBeamer{semsecoes}{\inf@secoesfalse}
 \DeclareOptionBeamer{semprogresso}{\inf@progressofalse}
 \DeclareOptionBeamer{semlogo}{\inf@logorodapefalse}
 \DeclareOptionBeamer{fontepadrao}{\inf@fontesfalse}
+\DeclareOptionBeamer{numerocheio}{\inf@numerocheiotrue}
 \ProcessOptionsBeamer
 
 %% ---------------------------------------------------------------------
@@ -47,6 +50,7 @@
 \RequirePackage{etoolbox}
 \RequirePackage{tikz}
 \RequirePackage{booktabs}
+\RequirePackage{pdfrender}
 \RequirePackage{listings}
 \RequirePackage[most]{tcolorbox}
 \ifXeTeX
@@ -209,6 +213,26 @@
 %% ---------------------------------------------------------------------
 % Traço vermelho (o sublinhado de "UFRGS" no logotipo)
 \newcommand{\inftraco}[1][0.9cm]{{\color{InfVermelho}\rule{#1}{2.2pt}}}
+% Número das divisórias de seção: contorno (padrão) ou preenchido
+\newcommand{\inf@numerosecao}[1]{%
+  \usebeamercolor{section number}%
+  \ifinf@numerocheio
+    {\color{section number.fg}#1}%
+  \else
+    \ifXeTeX
+      % XeTeX: o pdfrender não atua; usa operadores PDF diretamente
+      \extractcolorspec{section number.fg}\inf@cor
+      \expandafter\convertcolorspec\inf@cor{rgb}\inf@rgb
+      \edef\inf@rgb{\expandafter\inf@semvirgulas\inf@rgb,,\@nil}%
+      {\color{section number.fg}%
+       \special{pdf:literal q 1 Tr 1.3 w \inf@rgb\space RG}#1\special{pdf:literal Q}}%
+    \else
+      \textpdfrender{TextRenderingMode=Stroke, LineWidth=1.3pt,
+        StrokeColor=section number.fg}{#1}%
+    \fi
+  \fi}
+\def\inf@semvirgulas#1,#2,#3,#4\@nil{#1 #2 #3}
+
 % Ponto vermelho (o ponto de ".inf")
 \newcommand{\infponto}[1][0.32em]{%
   \tikz[baseline]\fill[InfVermelho](0,0)++(#1,0)circle[radius=#1];}
@@ -610,7 +634,7 @@
     % número grande, logo acima do título
     \node[anchor=base west, inner sep=0pt, font=\usebeamerfont{section number}]
       at ([xshift=-0.08\infmargem, yshift=0.62cm]inf-secao.north west)
-      {\usebeamercolor[fg]{section number}\inf@doisdigitos{\c@section}};
+      {\inf@numerosecao{\inf@doisdigitos{\c@section}}};
     % mapa das seções: um ponto por seção, o atual em vermelho
     \ifnum\inf@totalsecoes>0\relax
       \foreach \inf@k in {1,...,\inf@totalsecoes}{%

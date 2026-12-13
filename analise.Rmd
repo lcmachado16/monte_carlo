@@ -1,5 +1,5 @@
 ---
-title: "Estimativa de π por Monte Carlo com OpenMP — Análise (Etapa 3)"
+title: "Estimativa de π por Monte Carlo com OpenMP: análise da Etapa 3"
 author: "Lucas Machado"
 output:
   html_document:
@@ -99,7 +99,7 @@ res <- res %>% mutate(Config = config(Versao, Threads),
 
 ### 4.1 Visão geral da saída: histogramas
 
-A saída bruta, antes de qualquer média: um erro grosseiro aparece aqui de imediato.
+Histogramas da saída, antes de qualquer média.
 
 ```{r hist-pi, fig.height=5}
 # Escalas livres: a dispersão cai com N. Linha: π.
@@ -293,7 +293,7 @@ knitr::kable(r1 %>% left_join(smt, by = "N"), digits = c(0, 3, 3, 3, 3, 3, 3),
 ```{r leitura, results='asis'}
 g <- sp %>% filter(N == max(N)) %>% slice_max(S, n = 1)
 f <- sp %>% filter(N == max(N), Threads == nuc)
-cat(paste0("**Leitura.** Para N = ", format(g$N, big.mark = "."), ", o maior speedup é ", round(g$S, 2),
+cat(paste0("Para N = ", format(g$N, big.mark = "."), ", o maior speedup é ", round(g$S, 2),
   ", com ", g$Threads, " threads; com ", nuc, " threads (os núcleos físicos) é ", round(f$S, 2),
   ", eficiência de ", round(100 * f$E), "%. A máquina tem ", nuc, " núcleos físicos e ", logicas, " CPUs lógicas."))
 ```
@@ -348,7 +348,7 @@ ociosa, não sob carga. Uma queda de frequência com mais núcleos ativos aparec
 cai devagar até `r nuc` threads (6.2), mas estes dados não a separam de outros efeitos; medir durante a
 execução (`perf stat`, `turbostat`) fica como trabalho futuro.
 
-### 6.4 Sessões: replicação de verdade (aula 22)
+### 6.4 Sessões (aula 22)
 
 Execuções seguidas na mesma sessão compartilham o estado da máquina; a variação entre sessões
 mostra quanto um IC calculado só com as execuções de uma sessão subestima a incerteza.

@@ -102,6 +102,23 @@ pode mudar os pontos sorteados, mesmo com a mesma semente. Para reproduzir
 $M$, mantêm-se fixos $N$, a semente, o número efetivo de \textit{threads} e
 o ambiente de execução.
 
+\subsection{Registro dos pontos sorteados}
+\label{sec:pontos}
+
+Um quinto argumento opcional, o nome de um arquivo CSV, faz o programa
+guardar cada ponto sorteado. Cada linha registra a \textit{thread}, o
+índice da iteração, as coordenadas $x$ e $y$ e se o ponto caiu dentro do
+círculo. Para limitar o tamanho do arquivo, o registro só é aceito com
+$N\leq10^6$. Os pontos ficam em memória durante o sorteio e são escritos
+no arquivo depois da segunda leitura do relógio. Guardá-los, porém, custa
+tempo, por isso essas execuções não entram na análise de desempenho:
+servem para visualizar o método e conferir o sorteio. O alvo
+\texttt{make pontos} grava os $10^4$ pontos de uma execução com quatro
+\textit{threads} em \texttt{dados/pontos.csv}. O teste automático
+(\texttt{make test}) confere que o arquivo tem $N$ linhas, que o $M$
+recontado nele é igual ao impresso pelo programa e que gravar os pontos
+não altera o sorteio.
+
 \subsection{Intervalo de medição}
 \label{sec:tempo}
 
@@ -117,25 +134,106 @@ o cálculo dos erros e a escrita da saída ocorrem após a segunda leitura.
 \section{Coleta e validação dos dados}
 \label{sec:coleta}
 
-\subsection{Plano de execução da etapa parcial}
+\subsection{Plano de experimentos: o layout de entrada}
 \label{sec:plano}
 
-Na etapa parcial, o script \texttt{gera\_layout.R} combinou quatro
-valores de $N$ ($10^4$, $10^6$, $10^8$ e $10^9$) com quatro valores de
-$p$ (1, 2, 4 e 8). Cinco repetições por combinação resultaram em
-80 execuções. Com a semente fixa \texttt{20260809}, o script sorteou a
-ordem das execuções e atribuiu uma semente distinta a cada linha do
-plano. A semente fixa permite recriar o plano em R. As sementes
-registradas nas linhas inicializam os geradores da simulação em C++.
+As execuções não são escolhidas à mão. Antes das medições, o script
+\texttt{scripts/gera\_layout.R} gera o plano de experimentos e o grava em
+\texttt{dados/input\_experimentos.csv}. Cada linha do arquivo corresponde
+a uma execução do programa. O plano da etapa parcial é um fatorial
+completo com os fatores e níveis da Tabela~\ref{tab:fatores}: quatro
+valores de $N$, quatro de $p$ e cinco repetições, o que dá
+$4\times4\times5=80$ execuções.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Fatores e níveis do plano da etapa parcial.}
+  \label{tab:fatores}
+  \small
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Fator & Níveis & Quantidade \\
+    \midrule
+    Pontos sorteados, $N$ & $10^4$, $10^6$, $10^8$, $10^9$ & 4 \\
+    \textit{Threads}, $p$ & 1, 2, 4, 8 & 4 \\
+    Repetição & 1 a 5 & 5 \\
+    \midrule
+    Execuções & todas as combinações & 80 \\
+    \bottomrule
+  \end{tabular}
+  \Description{Quatro valores de N, quatro de p e cinco repetições formam 80 execuções.}
+\end{table}
+
+O script segue cinco passos:
+\begin{enumerate}
+  \item fixa a semente do próprio plano, \texttt{20260809}, com
+    \texttt{set.seed}; com a mesma semente, o script produz sempre o mesmo
+    arquivo;
+  \item gera as 80 combinações de $N$, $p$ e repetição com
+    \texttt{expand.grid};
+  \item embaralha a ordem das linhas com \texttt{sample}; assim, uma
+    variação lenta da máquina ao longo da coleta (aquecimento, outros
+    processos) se espalha por todas as configurações em vez de se
+    confundir com $N$ ou $p$;
+  \item sorteia uma semente por linha com \texttt{sample.int}, sem
+    reposição, entre 1 e $2^{31}-1$; as 80 sementes são distintas, e cada
+    execução tem a sua própria sequência de números aleatórios;
+  \item numera as linhas na ordem embaralhada (coluna \texttt{Ordem}) e
+    grava o CSV, com \texttt{options(scipen = 999)} para que $10^9$ seja
+    escrito por extenso, e não como \texttt{1e+09}, que o programa em C++
+    não leria.
+\end{enumerate}
+
+A Tabela~\ref{tab:layout} descreve as colunas do arquivo, e a
+Tabela~\ref{tab:layout-linhas} mostra as cinco primeiras linhas do plano
+gerado. O executor percorre as linhas na ordem do arquivo e chama
+\texttt{./bin/monte\_carlo N Threads Repeticao Semente}. A repetição só
+identifica a linha: o sorteio depende de $N$, de $p$ e da semente.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Colunas do layout de entrada (\texttt{dados/input\_experimentos.csv}).}
+  \label{tab:layout}
+  \small
+  \begin{tabular}{@{}lp{0.68\linewidth}@{}}
+    \toprule
+    Coluna & Significado \\
+    \midrule
+    \texttt{Ordem} & posição da execução na coleta, de 1 a 80, depois do embaralhamento \\
+    \texttt{Repeticao} & número da repetição da combinação ($N$, $p$), de 1 a 5 \\
+    \texttt{Threads} & número de \textit{threads} $p$ pedido ao OpenMP \\
+    \texttt{N} & número de pontos sorteados \\
+    \texttt{Semente} & semente do gerador nesta execução, distinta em cada linha \\
+    \bottomrule
+  \end{tabular}
+  \Description{Cinco colunas: ordem, repetição, threads, N e semente.}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{As cinco primeiras linhas do plano gerado.}
+  \label{tab:layout-linhas}
+  \small
+  \begin{tabular}{@{}rrrrr@{}}
+    \toprule
+    \texttt{Ordem} & \texttt{Repeticao} & \texttt{Threads} & \texttt{N} & \texttt{Semente} \\
+    \midrule
+    1 & 3 & 1 & 1\,000\,000 & 585\,766\,320 \\
+    2 & 1 & 2 & 1\,000\,000\,000 & 1\,734\,127\,484 \\
+    3 & 5 & 8 & 1\,000\,000\,000 & 459\,345\,388 \\
+    4 & 5 & 8 & 1\,000\,000 & 2\,010\,385\,757 \\
+    5 & 3 & 4 & 100\,000\,000 & 1\,910\,219\,150 \\
+    \bottomrule
+  \end{tabular}
+  \Description{Cinco linhas do plano, em ordem embaralhada.}
+\end{table}
 
 O script \texttt{executor.sh} aciona \texttt{registra\_ambiente.sh} para
 registrar o processador, o compilador, a versão do código e a carga do
 sistema em \texttt{ambiente.txt}. Antes das medições, o executor realiza
 um aquecimento com $10^8$ pontos e uma \textit{thread} e descarta o resultado.
 
-Cada linha do arquivo \texttt{input\_experimentos.csv} dá origem a um
-novo processo. O programa recebe $N$, o número de \textit{threads}, o
-identificador da repetição e a semente, nessa ordem. O executor acrescenta
+Cada linha do plano dá origem a um novo processo. O executor acrescenta
 a ordem de execução à saída do programa e grava as observações no
 arquivo \texttt{output\_resultados.csv}.
 A Tabela~\ref{tab:campos} agrupa os campos de cada linha por finalidade.

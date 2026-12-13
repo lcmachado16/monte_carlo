@@ -349,7 +349,40 @@ p5; salva(p5, "deriva.png")
 knitr::kable(rho, digits = 2, col.names = c("Sessão", "Spearman (ordem × tempo relativo)"))
 ```
 
-## 7. Dificuldades encontradas e soluções
+## 7. Modelo de desempenho (aulas 24 e 28)
+
+Para N ≥ 10⁶, onde o custo fixo já não domina, a versão paralela segue o modelo
+log T = β₀ + β_N log N + β_p log p. No caso ideal, β_N = 1 (tempo proporcional a N) e β_p = −1
+(speedup linear). O ajuste usa p ∈ {1, 2, 4, 6}; p ∈ {3, 5} testa a interpolação nos núcleos
+físicos e p ∈ {8, 12}, a extrapolação para o SMT.
+
+```{r modelo}
+grupos <- c("calibração", "validação: núcleos físicos", "validação: SMT")
+gr <- res %>% filter(Versao == "omp", N >= 1e6) %>%
+  mutate(Grupo = factor(case_when(Threads %in% c(1, 2, 4, 6) ~ grupos[1],
+                                  Threads <= nuc ~ grupos[2], TRUE ~ grupos[3]), grupos))
+m <- lm(log(Tempo_Execucao) ~ log(N) + log(Threads), data = filter(gr, Grupo == grupos[1]))
+coefs <- cbind(Estimativa = coef(m), confint(m))
+rownames(coefs) <- c("β₀", "β_N", "β_p")
+knitr::kable(coefs, digits = 3, caption = sprintf("Coeficientes e IC95%% (R² = %.4f)", summary(m)$r.squared))
+pr <- predict(m, newdata = gr, interval = "prediction")
+gr <- gr %>% mutate(erro_pct = 100 * (Tempo_Execucao / exp(pr[, "fit"]) - 1),
+                    dentro = log(Tempo_Execucao) >= pr[, "lwr"] & log(Tempo_Execucao) <= pr[, "upr"])
+val <- gr %>% group_by(Grupo, Threads) %>%
+  summarise(erro = mean(erro_pct), cobertura = 100 * mean(dentro), .groups = "drop")
+knitr::kable(val, digits = 1, col.names = c("Grupo", "Threads", "Erro médio (%)", "Dentro do IP95% (%)"))
+p8 <- ggplot(gr, aes(factor(Threads), erro_pct, colour = Grupo)) +
+  geom_hline(yintercept = 0, colour = "grey60") +
+  geom_jitter(width = .15, alpha = .45, size = 1) +
+  stat_summary(fun = mean, geom = "point", shape = 18, size = 3.5) +
+  facet_wrap(~N, labeller = lab_N) +
+  scale_colour_manual(values = unname(pal)[1:3]) +
+  labs(x = "Threads", y = "Erro da predição (%)", colour = NULL)
+p8; salva(p8, "modelo.png")
+par(mfrow = c(1, 2)); plot(m, which = 1:2)
+```
+
+## 8. Dificuldades encontradas e soluções
 
 | Dificuldade (identificada na auditoria do pipeline) | Solução |
 |---|---|
@@ -359,17 +392,56 @@ knitr::kable(rho, digits = 2, col.names = c("Sessão", "Spearman (ordem × tempo
 | `make clean` apagava `dados/` (medições) e `make relatorio` falhava sem regra para o CSV | `clean` preserva `dados/`; `distclean` apaga tudo; CSV só é gerado se não existir |
 | Ambiente não registrado / semente não registrada / saída com 6 dígitos | `registra_ambiente.sh` na hora da medição; `Semente` e `Threads_Reais` no CSV; `setprecision(10)` |
 
-## 8. Limitações e próximos passos
+## 9. Limitações
 
 - Uma única máquina e um único gerador (`mt19937`).
 - A frequência é lida antes de cada execução, não durante.
 
-## 9. Uso de ferramentas de IA (requisito 5.3)
+## 10. Uso de ferramentas de IA (requisito 5.3)
 
 - **Agente:** Claude (Anthropic), modelo Sonnet 5.5, em modo agêntico (execução de comandos num sandbox).
 - **Dados fornecidos:** `monte_carlo.cpp`, `executor.sh`, `gera_layout.R`, `Makefile`, e os PDFs da Entrega 1 e do enunciado.
 - **Produzido com auxílio da IA:** correção de sementes no C++, `gera_layout.R`, `executor.sh`, `registra_ambiente.sh`, `Makefile`, este caderno e a tabela da seção 7.
 - **Verificação humana:** *a preencher pelo grupo* (revisão do código, conferência dos gráficos e da interpretação da seção 6.2).
+
+## Números e tabelas para o relatório e os slides
+
+```{r exporta}
+br <- function(x, d = 2) formatC(unname(x), format = "f", digits = d, decimal.mark = ",")
+tex <- function(x) gsub("([_%&#$])", "\\\\\\1", x)
+nmax <- max(res$N); s_max <- filter(sp, N == nmax)
+num <- c(
+  nExec = nrow(res), nSessoes = length(sessoes), nucleos = nuc, logicas = logicas,
+  cpu = tex(amb[[1]][["CPU_MODELO"]]), sistema = tex(amb[[1]][["SO"]]), kernel = tex(amb[[1]][["KERNEL"]]),
+  compilador = tex(amb[[1]][["COMPILADOR"]]), governor = tex(amb[[1]][["GOVERNOR"]]),
+  energia = tex(amb[[1]][["ENERGIA"]]), perfil = tex(amb[[1]][["PERFIL_ENERGIA"]]),
+  Ncompensa = sprintf("$10^{%d}$", log10(min(sp$N[sp$inf > 1]))),
+  Elog = br(100 * s_max$E[s_max$Threads == logicas], 0),
+  custoOmpMin = br(100 * (r1$custo[r1$N == min(r1$N)] - 1), 0),
+  inclinacao = br(coef(m_err)[2], 3), zMedia = br(mean(res$z)), zDP = br(sd(res$z)),
+  Smax = br(max(s_max$S)), pSmax = s_max$Threads[which.max(s_max$S)],
+  Snuc = br(s_max$S[s_max$Threads == nuc]), Enuc = br(100 * s_max$E[s_max$Threads == nuc], 0),
+  Smenor = br(sp$S[sp$N == min(sp$N) & sp$Threads == logicas]),
+  custoOmp = br(100 * (r1$custo[r1$N == nmax] - 1), 1),
+  ganhoSMT = br(100 * (1 / smt$smt[smt$N == nmax] - 1), 1),
+  freqSeq = br(median(res$Freq_MHz[res$N == nmax & res$Versao == "seq"]), 0),
+  freqMax = br(median(res$Freq_MHz[res$N == nmax & res$Threads == logicas]), 0),
+  bN = br(coef(m)[2], 3), bp = br(coef(m)[3], 3), rDois = br(summary(m)$r.squared, 4),
+  erroFis = br(mean(abs(gr$erro_pct[gr$Grupo == grupos[2]])), 1),
+  erroSMT = br(mean(abs(gr$erro_pct[gr$Grupo == grupos[3]])), 1),
+  cobFis = br(100 * mean(gr$dentro[gr$Grupo == grupos[2]]), 0),
+  cobSMT = br(100 * mean(gr$dentro[gr$Grupo == grupos[3]]), 0)
+)
+if (exists("ic")) num["razaoIC"] <- br(median(ic$razao), 1)
+writeLines(sprintf("\\newcommand{\\%s}{%s}", names(num), num), "figuras/numeros.tex")
+tab <- s_max %>% transmute(p = Threads, T = br(media, 3), S = sprintf("%s [%s; %s]", br(S), br(inf), br(sup)),
+                           E = br(E)) %>%
+  rbind(tibble(p = "seq", T = br(base$m0[base$N == nmax], 3), S = "1", E = "--"), .)
+writeLines(knitr::kable(tab, format = "latex", booktabs = TRUE, align = "rrcr",
+                        col.names = c("$p$", "$T$ (s)", "$S$ [IC95\\%]", "$E$"), escape = FALSE, linesep = ""),
+           "figuras/tab_speedup.tex")
+num
+```
 
 ## Apêndice: sessão R
 

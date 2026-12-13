@@ -42,6 +42,7 @@ input: $(INPUT_CSV)
 $(OUTPUT_CSV): | $(TARGET) $(SEQ) $(INPUT_CSV)
 	SESSAO=$(SESSAO) bash $(SCRIPT_SHELL) $(INPUT_CSV) $(OUTPUT_CSV)
 run: $(OUTPUT_CSV)
+	@echo "Sessao $(SESSAO) medida em $$(sed -n 's/^DATA=//p' $(DIR_SESSAO)/ambiente.txt): $(OUTPUT_CSV) (refazer: make rerun SESSAO=$(SESSAO))"
 
 rerun:
 	@if [ -f $(OUTPUT_CSV) ]; then mv $(OUTPUT_CSV) $(OUTPUT_CSV).anterior; echo "Anterior salvo em $(OUTPUT_CSV).anterior"; fi

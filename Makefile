@@ -67,7 +67,7 @@ relatorio slides:
 
 analise: $(RMD_FILE)
 	@ls dados/S*/output_resultados.csv > /dev/null 2>&1 || { echo "Sem dados: make run SESSAO=1"; exit 1; }
-	mkdir -p relatorio figuras
+	rm -rf figuras && mkdir -p relatorio figuras
 	$(RSCRIPT) -e "rmarkdown::render('$(RMD_FILE)', output_dir = 'relatorio')"
 
 clean:

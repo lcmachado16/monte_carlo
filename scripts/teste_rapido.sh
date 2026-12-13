@@ -13,3 +13,12 @@ mp=$(awk -F, 'NR>1 {s+=$5} END {print s}' "$P"); np=$(( $(wc -l < "$P") - 1 ))
 rm -f "$P"
 echo "M=$m  M sem gravar=$m0  M recontado no arquivo=$mp  pontos no arquivo=$np"
 [ "$m" = "$m0" ] && [ "$m" = "$mp" ] && [ "$np" = 100000 ] && echo "OK: pontos gravados conferem." || { echo "FALHOU (pontos)"; exit 1; }
+
+# Versao sequencial: mesma semente => mesmo M da versao OpenMP com 1 thread
+# (as duas sorteiam a mesma sequencia), e recusa mais de 1 thread.
+S=bin/monte_carlo_seq
+ms=$($S 2000000 1 1 777 | cut -d, -f4); mo=$($E 2000000 1 1 777 | cut -d, -f4)
+echo "M sequencial=$ms  M OpenMP com 1 thread=$mo"
+[ "$ms" = "$mo" ] && echo "OK: sequencial == OpenMP(1)." || { echo "FALHOU (sequencial)"; exit 1; }
+if $S 1000 2 1 777 > /dev/null 2>&1; then echo "FALHOU: sequencial aceitou 2 threads"; exit 1; fi
+echo "OK: sequencial recusa mais de 1 thread."

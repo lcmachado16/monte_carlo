@@ -102,6 +102,27 @@ pode mudar os pontos sorteados, mesmo com a mesma semente. Para reproduzir
 $M$, mantêm-se fixos $N$, a semente, o número efetivo de \textit{threads} e
 o ambiente de execução.
 
+\subsection{Versões sequencial e paralela}
+\label{sec:versoes}
+
+\begin{sloppypar}
+A proposta (etapa 01) previa uma implementação sequencial como base de
+comparação, mas a etapa parcial usou o próprio binário OpenMP com uma
+\textit{thread} nesse papel. Agora, o mesmo fonte gera as duas versões.
+Compilado com \texttt{-fopenmp}, ele produz a versão paralela,
+\texttt{bin/monte\_carlo}. Compilado sem essa opção, produz a versão
+sequencial pura, \texttt{bin/monte\_carlo\_seq}: o compilador ignora as
+diretivas \texttt{\#pragma omp}, e três funções substituem as da
+biblioteca OpenMP para uma única \textit{thread}, a de número 0. Não há
+região paralela, divisão do laço nem redução, e a versão sequencial
+recusa pedidos de mais de uma \textit{thread}.
+\end{sloppypar}
+
+Como a \textit{thread} 0 recebe a mesma semente nas duas versões, a
+versão sequencial sorteia exatamente os mesmos pontos que a paralela com
+uma \textit{thread}. O teste automático confere que as duas produzem o
+mesmo $M$; a diferença de tempo entre elas mede só o custo do OpenMP.
+
 \subsection{Registro dos pontos sorteados}
 \label{sec:pontos}
 
@@ -122,11 +143,16 @@ não altera o sorteio.
 \subsection{Intervalo de medição}
 \label{sec:tempo}
 
-Duas chamadas a \texttt{omp\_get\_wtime()} delimitam a região paralela.
-A diferença entre as leituras fornece o tempo decorrido $T$, em segundos.
-A medição inclui a entrada na região paralela, a consulta ao tamanho
+Duas leituras do relógio monotônico do C++
+(\texttt{std::chrono::steady\_clock}) delimitam a simulação; a diferença
+entre elas fornece o tempo decorrido $T$, em segundos. A etapa parcial
+usava \texttt{omp\_get\_wtime()}, que só existe com OpenMP; o relógio do
+C++ mede o mesmo intervalo nas duas versões. Na versão paralela, a
+medição inclui a entrada na região paralela, a consulta ao tamanho
 efetivo da equipe, a inicialização dos geradores, o sorteio e a
 classificação dos pontos, a redução das contagens e a saída da região.
+Na sequencial, inclui a inicialização do gerador, o sorteio e a
+classificação.
 A leitura dos argumentos e a configuração do número de \textit{threads}
 antecedem a primeira leitura do relógio. O cálculo de $\widehat{\pi}$,
 o cálculo dos erros e a escrita da saída ocorrem após a segunda leitura.
@@ -294,9 +320,18 @@ cada estimativa pelas expressões
 \end{equation}
 
 Para cada par $(N,p)$, a análise resume os tempos por média, mediana,
-desvio-padrão e coeficiente de variação. Denotando por
-$\overline{T}_{\mathrm{OMP}}(N,p)$ a média dos tempos, a etapa parcial
-calculou o \textit{speedup} e a eficiência paralela por
+desvio-padrão e coeficiente de variação. A proposta definiu o
+\textit{speedup} e a eficiência sobre o tempo da versão sequencial,
+\begin{equation}
+  S(N,p) = \frac{\overline{T}_{\mathrm{seq}}(N)}{\overline{T}_{\mathrm{OMP}}(N,p)},
+  \qquad
+  E(N,p) = \frac{S(N,p)}{p},
+  \label{eq:speedup-seq}
+\end{equation}
+em que $\overline{T}_{\mathrm{seq}}(N)$ é a média dos tempos da versão
+sequencial e $\overline{T}_{\mathrm{OMP}}(N,p)$ a da versão paralela com
+$p$ \textit{threads}. Sem a versão sequencial, a etapa parcial
+calculou, em seu lugar,
 \begin{equation}
   S_{\mathrm{OMP}}(N,p) =
   \frac{\overline{T}_{\mathrm{OMP}}(N,1)}
@@ -306,9 +341,12 @@ calculou o \textit{speedup} e a eficiência paralela por
   \label{eq:speedup}
 \end{equation}
 O numerador corresponde à execução do mesmo binário OpenMP com uma
-\textit{thread}. Essa razão mede o ganho ao ampliar a equipe. A
-comparação com uma implementação sequencial compilada sem OpenMP exige
-uma medição própria do tempo sequencial.
+\textit{thread}. Essa razão mede o ganho ao ampliar a equipe, mas não
+inclui o custo do OpenMP em si. Com a versão sequencial
+(Seção~\ref{sec:versoes}), a Equação~\eqref{eq:speedup-seq} passa a
+ser calculada diretamente, e a razão
+$\overline{T}_{\mathrm{OMP}}(N,1)/\overline{T}_{\mathrm{seq}}(N)$ mede
+esse custo.
 
 \section{Uso de inteligência artificial nesta versão}
 \label{sec:ia}

@@ -3,6 +3,7 @@ CXX      = g++
 RSCRIPT  = LC_ALL=C.UTF-8 Rscript
 CXXFLAGS = -fopenmp -O3
 TARGET   = bin/monte_carlo
+SEQ      = bin/monte_carlo_seq
 SRC      = src/monte_carlo.cpp
 
 SCRIPT_R_INPUT = scripts/gera_layout.R
@@ -29,7 +30,10 @@ dirs:
 
 $(TARGET): $(SRC) | dirs
 	$(CXX) $(SRC) -o $(TARGET) $(CXXFLAGS)
-compile: $(TARGET)
+# Versao sequencial pura: o mesmo fonte, compilado sem -fopenmp
+$(SEQ): $(SRC) | dirs
+	$(CXX) $(SRC) -o $(SEQ) -O3
+compile: $(TARGET) $(SEQ)
 
 $(INPUT_CSV): $(SCRIPT_R_INPUT) | dirs
 	$(RSCRIPT) $(SCRIPT_R_INPUT)
@@ -46,7 +50,7 @@ rerun:
 	@if [ -f $(OUTPUT_CSV) ]; then mv $(OUTPUT_CSV) $(OUTPUT_CSV).anterior; echo "Anterior salvo em $(OUTPUT_CSV).anterior"; fi
 	$(MAKE) $(OUTPUT_CSV)
 
-test: $(TARGET)
+test: $(TARGET) $(SEQ)
 	bash scripts/teste_rapido.sh
 
 # Pontos sorteados numa execucao pequena (N = 10^4, 4 threads), para os graficos de

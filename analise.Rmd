@@ -173,7 +173,7 @@ qui <- sapply(c("X", "Y"), function(v) chisq.test(table(cut(pts[[v]], seq(-1, 1,
                                                             include.lowest = TRUE)))$p.value)
 ```
 
-`r if (file.exists("dados/pontos.csv")) paste0("Teste χ² de uniformidade (", classes, " classes): p = ", round(qui[["X"]], 3), " para x e ", round(qui[["Y"]], 3), " para y.") else "Sem dados/pontos.csv: rode make pontos para os gráficos dos pontos."`
+`r if (file.exists("dados/pontos.csv")) paste0("Teste χ² de uniformidade (", classes, " classes): p = ", round(qui[["X"]], 3), " para x e ", round(qui[["Y"]], 3), " para y. Com um único sorteio, p abaixo de 0,05 aparece em 1 de cada 20 casos; a verificação que reúne todas as execuções é a do z (seção 5). Esta execução dá π̂ = ", format(round(4 * mean(pts$Dentro), 4), nsmall = 4), ", a ", round((4 * mean(pts$Dentro) - pi) / sqrt(pi * (4 - pi) / nrow(pts)), 1), " σ de π: com 10⁴ pontos, só a primeira casa decimal é confiável.") else "Sem dados/pontos.csv: rode make pontos para os gráficos dos pontos."`
 
 ## 5. Precisão de π̂
 
@@ -294,13 +294,35 @@ cat(paste0("**Leitura.** Para N = ", format(g$N, big.mark = "."), ", o maior spe
   ", eficiência de ", round(100 * f$E), "%. A máquina tem ", nuc, " núcleos físicos e ", logicas, " CPUs lógicas."))
 ```
 
-> ✎ **Interpretação do grupo (preencher/validar).** Expectativa a priori: o laço é
-> *embaraçosamente paralelo* e o estado do `mt19937` (~2,5 KB/thread) cabe no cache L1, então
-> espera-se speedup próximo do ideal **até o nº de núcleos físicos** e saturação depois
-> (SMT). Para N pequeno (10⁴), o custo de criar threads domina o trabalho útil e o speedup
-> tende a ficar abaixo de 1. Hipóteses a confirmar com os gráficos acima: (a) queda
-> de eficiência além dos núcleos físicos; (b) redução de frequência com mais núcleos ativos;
-> (c) overhead fixo em N pequeno.
+```{r interp, include=FALSE}
+S_ <- function(n, p) sp$S[sp$N == n & sp$Threads == p]
+E_ <- function(n, p) sp$E[sp$N == n & sp$Threads == p]
+f2 <- function(x, d = 2) format(round(x, d), nsmall = d)
+nmin <- min(sp$N); nmax <- max(sp$N)
+custo <- function(n) 100 * (r1$custo[r1$N == n] - 1)
+```
+
+**Interpretação.**
+
+- *Custo fixo em N pequeno (hipótese c): confirmada.* Com N = `r format(nmin, big.mark = ".")`, toda
+  configuração paralela é mais lenta que a sequencial (S de `r f2(S_(nmin, 1))` com 1 thread a
+  `r f2(S_(nmin, logicas))` com `r logicas`): criar e sincronizar a equipe custa mais que os
+  `r f2(1000 * seq_t$media[seq_t$N == nmin])` ms de trabalho da sequencial, e o custo cresce com p.
+  O speedup só fica acima de 1, com o IC inteiro acima de 1, a partir de
+  N = `r format(min(sp$N[sp$inf > 1]), big.mark = ".")`.
+- *Até os núcleos físicos.* Para N = `r format(nmax, big.mark = ".")`, a eficiência vai de
+  `r f2(E_(nmax, 1))` (1 thread) a `r f2(E_(nmax, nuc))` (`r nuc` threads): o laço escala quase
+  linearmente. O teto não é 1 porque a paralela com 1 thread já é `r f2(custo(nmax), 0)`% mais lenta
+  que a sequencial. Essa razão é praticamente a mesma de 10⁶ a 10⁸, então é um custo por ponto do código
+  gerado dentro da região paralela, e não da criação das threads.
+- *Além dos núcleos físicos (hipótese a): confirmada, com um efeito não previsto.* Com 8 threads o
+  speedup cai para `r f2(S_(nmax, 8))`, abaixo dos `r f2(S_(nmax, nuc))` com `r nuc`. Com
+  `OMP_PLACES=cores`, dois núcleos recebem duas threads cada; como `schedule(static)` dá a mesma
+  quantidade de pontos a todas, essas quatro threads levam quase o dobro do tempo e atrasam o fim da
+  região paralela. Com `r logicas` threads todos os núcleos ficam com duas, a carga volta a se equilibrar
+  e S = `r f2(S_(nmax, logicas))`: o SMT acrescenta só
+  `r f2(100 * (S_(nmax, logicas) / S_(nmax, nuc) - 1), 0)`% sobre `r nuc` threads, porque as duas
+  threads de um núcleo disputam as mesmas unidades de execução.
 
 ### 6.3 Frequência do processador
 
@@ -313,7 +335,14 @@ p6 <- ggplot(filter(res, N == max(N)), aes(Config, Freq_MHz)) +
   scale_y_continuous(limits = c(0, NA), expand = expansion(mult = c(0, .05))) +
   labs(x = "Versão", y = "Frequência média (MHz)", caption = sprintf("N = %s.", format(max(res$N), big.mark = ".")))
 p6; salva(p6, "frequencia.png")
+fq <- res %>% filter(N == max(N)) %>% group_by(Config) %>% summarise(m = median(Freq_MHz))
 ```
+
+*Hipótese (b): não confirmada com esta medida.* A mediana fica entre `r round(min(fq$m))` e
+`r round(max(fq$m))` MHz, sem tendência com p: a leitura entre um processo e outro mostra a máquina
+ociosa, não sob carga. Uma queda de frequência com mais núcleos ativos apareceria como a eficiência que
+cai devagar até `r nuc` threads (6.2), mas estes dados não a separam de outros efeitos; medir durante a
+execução (`perf stat`, `turbostat`) fica como trabalho futuro.
 
 ### 6.4 Sessões: replicação de verdade (aula 22)
 
@@ -340,6 +369,8 @@ knitr::kable(ic %>% select(Config, media, ingenuo, entre, razao), digits = c(0, 
              col.names = c("Versão", "Média (s)", "Largura IC95% (execuções)",
                            "Largura IC95% (médias das sessões)", "Razão"))
 ```
+
+`r if (exists("ic")) paste0("A razão mediana entre as larguras é ", round(median(ic$razao), 1), ": acima de 1, as execuções de uma mesma sessão subestimam a incerteza, e a comparação entre configurações deve usar as médias das sessões.") else ""`
 
 ### 6.5 Controle experimental: deriva temporal
 
@@ -389,7 +420,13 @@ p8 <- ggplot(gr, aes(factor(Threads), erro_pct, colour = Grupo)) +
   labs(x = "Threads", y = "Erro da predição (%)", colour = NULL)
 p8; salva(p8, "modelo.png")
 par(mfrow = c(1, 2)); plot(m, which = 1:2)
+ef <- function(g) f2(mean(abs(gr$erro_pct[gr$Grupo == g])), 0)
 ```
+
+β_N = `r f2(coef(m)[2], 3)`: o tempo é proporcional a N. β_p = `r f2(coef(m)[3], 3)`: perto de −1, com o
+mesmo teto de eficiência visto em 6.2. Nos p que o ajuste não viu, o erro médio absoluto é de
+`r ef(grupos[2])`% em 3 e 5 threads e de `r ef(grupos[3])`% em 8 e 12: o modelo vale no regime de
+núcleos físicos e não extrapola para o SMT, coerente com o desbalanceamento de 6.2.
 
 ## 8. Dificuldades encontradas e soluções
 

@@ -40,8 +40,9 @@ bin/
 *.obj
 *.exe
 
-# Saídas de dados (regeneradas por `make input` e `make run`)
-dados/
+# Os dados medidos SAO versionados (dados/S<k>/): medicoes nao se regeneram.
+# So os arquivos temporarios do executor ficam de fora.
+dados/**/*.tmp
 
 # Figuras geradas pelo analise.org
 figuras/

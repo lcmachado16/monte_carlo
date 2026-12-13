@@ -454,6 +454,40 @@ Claude (Anthropic): Sonnet 5.5 na Etapa 2 e Opus 5.5 na Etapa 3, passo a passo, 
 de medição. Cada mudança veio como um commit revisado e aplicado pelo autor, que rodou as medições, conferiu
 os gráficos e revisou a interpretação. Detalhes no relatório, seção de uso de IA.
 
+## Apêndice A: comparação de sementes
+
+Cada execução usa uma semente distinta. Para cada N, as execuções de todas as versões e sessões são
+sementes diferentes do mesmo sorteio; a versão e o número de threads não alteram a distribuição de π̂.
+
+```{r sementes}
+sem <- res %>% group_by(N) %>%
+  summarise(n = n(), media = mean(Pi_Estimado), ic = qt(.975, n() - 1) * sd(Pi_Estimado) / sqrt(n()),
+            dp = sd(Pi_Estimado), dentro = 100 * mean(abs(z) <= 2), .groups = "drop") %>%
+  mutate(sigma = sqrt(pi * (4 - pi) / N))
+knitr::kable(sem %>% transmute(N = format(N, big.mark = "."), n, media = format(round(media, 5), nsmall = 5),
+                               ic = signif(ic, 2), dp = signif(dp, 2), sigma = signif(sigma, 2), dentro = round(dentro)),
+             col.names = c("N", "Sementes", "Média de π̂", "± IC95%", "DP observado", "σ teórico", "Dentro de ±2σ (%)"))
+z_pts <- if (exists("pts")) (4 * mean(pts$Dentro) - pi) / sqrt(pi * (4 - pi) / nrow(pts)) else NA
+p_sem <- ggplot(res, aes(factor(N), z)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -2, ymax = 2, fill = "#cfe1f7", alpha = .6) +
+  geom_hline(yintercept = 0, colour = "grey40") +
+  geom_jitter(width = .2, alpha = .35, size = .8, colour = "#2a78d6") +
+  stat_summary(fun = mean, geom = "point", shape = 18, size = 4, colour = "#184f95") +
+  scale_x_discrete(labels = function(x) format(as.numeric(x), big.mark = ".")) +
+  labs(x = "N (pontos)", y = "z = (π̂ − π) / σ(N)",
+       caption = "Um ponto por semente; faixa: ±2σ; losango: média por N.")
+x_pts <- if (exists("pts")) match(nrow(pts), sort(unique(res$N))) else NA
+if (!is.na(z_pts) && !is.na(x_pts)) p_sem <- p_sem +
+  annotate("point", x = x_pts, y = z_pts, colour = "#eb6834", size = 3) +
+  annotate("text", x = x_pts + .25, y = z_pts, label = "instantâneos (semente 2026)", hjust = 0, size = 3.2, colour = "#eb6834")
+p_sem; salva(p_sem, "sementes.png")
+```
+
+O IC da média contém π em `r sum(abs(sem$media - pi) <= sem$ic)` dos `r nrow(sem)` valores de N, e o
+desvio-padrão observado acompanha σ(N): as sementes se comportam como amostras independentes do mesmo
+sorteio. Com N = `r format(min(sem$N), big.mark = ".")`, uma semente isolada pode errar na segunda
+casa decimal, mas a média das `r sem$n[1]` sementes é `r format(round(sem$media[1], 4), nsmall = 4)`.
+
 ## Números e tabelas para o relatório e os slides
 
 ```{r exporta}
@@ -473,7 +507,13 @@ num <- c(
   Snuc = br(s_max$S[s_max$Threads == nuc]), Enuc = br(100 * s_max$E[s_max$Threads == nuc], 0),
   Soito = br(s_max$S[s_max$Threads == 8]), Sdoze = br(s_max$S[s_max$Threads == logicas]),
   Eum = br(100 * s_max$E[s_max$Threads == 1], 0), Tseq = br(base$m0[base$N == nmax], 2),
-  piComb = br(4 * sum(res$M) / sum(res$N), 6), sigmaComb = br(1e6 * sqrt(pi * (4 - pi) / sum(res$N)), 0),
+  rOito = formatC(s_max$S[s_max$Threads == nuc] / s_max$S[s_max$Threads == 8], format = "f", digits = 3, decimal.mark = "."),
+  rDoze = formatC(s_max$S[s_max$Threads == nuc] / s_max$S[s_max$Threads == logicas], format = "f", digits = 3, decimal.mark = "."),
+  rOitoBr = br(s_max$S[s_max$Threads == nuc] / s_max$S[s_max$Threads == 8]),
+  rDozeBr = br(s_max$S[s_max$Threads == nuc] / s_max$S[s_max$Threads == logicas]),
+  piComb = br(4 * sum(res$M) / sum(res$N), 6),
+  piMedioPequeno = br(sem$media[1], 4), nSementesPequeno = sem$n[1],
+  nNcobre = sum(abs(sem$media - pi) <= sem$ic), nN = nrow(sem), sigmaComb = br(1e6 * sqrt(pi * (4 - pi) / sum(res$N)), 0),
   Ntotal = gsub(",", "{,}", formatC(sum(res$N) / 10^floor(log10(sum(res$N))), format = "f", digits = 1, decimal.mark = ",")),
   NtotalExp = floor(log10(sum(res$N))),
   Smenor = br(sp$S[sp$N == min(sp$N) & sp$Threads == logicas]),
@@ -488,6 +528,14 @@ num <- c(
   cobSMT = br(100 * mean(gr$dentro[gr$Grupo == grupos[3]]), 0)
 )
 if (exists("ic")) num["razaoIC"] <- br(median(ic$razao), 1)
+if (!is.na(z_pts)) num["zPontos"] <- br(abs(z_pts), 1)
+writeLines(knitr::kable(sem %>% transmute(N = format(N, big.mark = "."), n,
+                                          media = sprintf("%s $\\pm$ %s", br(media, 5), br(ic, 5)),
+                                          dp = br(dp, 5), sigma = br(sigma, 5), dentro = br(dentro, 0)),
+                        format = "latex", booktabs = TRUE, escape = FALSE, linesep = "", align = "rrcrrr",
+                        col.names = c("$N$", "Sementes", "Média de $\\widehat{\\pi}$ [IC95\\%]",
+                                      "DP obs.", "$\\sigma(N)$", "$|z|\\leq2$ (\\%)")),
+           "figuras/tab_sementes.tex")
 writeLines(sprintf("\\newcommand{\\%s}{%s}", names(num), num), "figuras/numeros.tex")
 tab <- s_max %>% transmute(p = Threads, T = br(media, 3), S = sprintf("%s [%s; %s]", br(S), br(inf), br(sup)),
                            E = br(E)) %>%

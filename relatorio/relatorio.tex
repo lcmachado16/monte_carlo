@@ -364,4 +364,23 @@ Maximizing On-Chip Parallelism. In \emph{Proceedings of the 22nd Annual Internat
 Symposium on Computer Architecture (ISCA)}. 392--403.
 \end{thebibliography}
 
+\appendix
+\section{Comparação de sementes}
+Cada execução usa uma semente distinta; para cada $N$, as execuções de todas
+as versões e sessões são sementes diferentes do mesmo sorteio
+(Tabela~\ref{tab:sementes}). O IC da média contém $\pi$ em \nNcobre{} dos
+\nN{} valores de $N$, e o desvio-padrão observado acompanha $\sigma(N)$: as
+sementes se comportam como amostras independentes. Com $10^4$ pontos, uma
+semente isolada pode errar na segunda casa decimal\ifdefined\zPontos{} (a
+execução dos instantâneos dos slides, semente 2026, fica a
+\zPontos$\,\sigma$ de $\pi$)\fi, mas a média das \nSementesPequeno{}
+sementes é \piMedioPequeno.
+
+\begin{table}[htbp]
+  \caption{Estimativa de $\pi$ por $N$, somando versões e sessões: uma semente por execução.}
+  \label{tab:sementes}
+  \small
+  \input{../figuras/tab_sementes.tex}
+\end{table}
+
 \end{document}

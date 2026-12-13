@@ -33,7 +33,7 @@ Este documento é o caderno de análise (programação literal) da Entrega 2: el
 produzidos pelo pipeline (`make run`), valida os dados e analisa (i) a **precisão** de π̂ em
 função de N e (ii) o **desempenho** (tempo, speedup, eficiência) em função de N e do número de
 threads, conforme as métricas definidas na Entrega 1. Tudo que aparece em número no texto é
-calculado a partir dos dados; reexecutar `make relatorio` regenera o documento inteiro.
+calculado a partir dos dados. O comando `make analise` regenera o caderno.
 
 ## 2. Ambiente experimental
 

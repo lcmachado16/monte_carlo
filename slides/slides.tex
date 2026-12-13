@@ -1,0 +1,376 @@
+% Instituto de Informática | UFRGS
+% Baseado em relatorio.tex. Execute latexmk -pdf slides.tex nesta pasta.
+% O tema INF e os dois logotipos são os originais do modelo fornecido.
+\documentclass[11pt,aspectratio=169]{beamer}
+\usepackage{babel}
+\babelprovide[import,main]{brazilian}
+\usepackage{lmodern}
+\usetheme{INF}
+\usepackage{amsmath}
+\usetikzlibrary{arrows.meta,decorations.pathreplacing}
+\hypersetup{pdflang={pt-BR}}
+
+\title[Monte Carlo com OpenMP]{Estimativa de \texorpdfstring{$\pi$}{pi} por Monte Carlo\\com OpenMP}
+\subtitle{Funcionamento da aplicação e coleta de dados}
+\author{Lucas C. Machado}
+\institute{Instituto de Informática\\Universidade Federal do Rio Grande do Sul}
+\date{2026}
+\disciplina{Análise de Desempenho}
+
+% Primeiros 160 pares da simulação com semente 585766320 e uma thread.
+% std::seed_seq{585766320u,0u,0u}, std::mt19937, uniform_real_distribution<double>.
+% A classificação usa as coordenadas antes do arredondamento para a figura.
+% O desenho fica no próprio fonte. Não há dependência de CSV externo.
+\newcommand{\amostraMC}{%
+  \path[fill=InfTextoSuave]
+    (-0.90387,0.94133) circle[radius=1.03pt] (-0.57638,-0.93105) circle[radius=1.03pt]
+    (0.40626,0.94038) circle[radius=1.03pt] (0.50330,0.97219) circle[radius=1.03pt]
+    (0.83002,-0.72403) circle[radius=1.03pt] (0.97928,0.67897) circle[radius=1.03pt]
+    (0.74979,-0.89757) circle[radius=1.03pt] (0.63281,-0.96752) circle[radius=1.03pt]
+    (-0.90076,-0.81982) circle[radius=1.03pt] (0.85629,0.65427) circle[radius=1.03pt]
+    (-0.77474,0.69217) circle[radius=1.03pt] (0.31706,0.98667) circle[radius=1.03pt]
+    (0.99811,-0.90293) circle[radius=1.03pt] (0.62011,0.84387) circle[radius=1.03pt]
+    (-0.41165,0.99475) circle[radius=1.03pt] (-0.95167,-0.62647) circle[radius=1.03pt]
+    (0.85669,-0.52289) circle[radius=1.03pt] (0.90170,0.80425) circle[radius=1.03pt]
+    (0.77743,0.97155) circle[radius=1.03pt] (-0.89406,0.67965) circle[radius=1.03pt]
+    (0.83299,0.87262) circle[radius=1.03pt] (-0.98731,-0.83303) circle[radius=1.03pt]
+    (0.94330,0.68559) circle[radius=1.03pt] (-0.90292,0.81944) circle[radius=1.03pt]
+    (-0.56227,-0.96529) circle[radius=1.03pt] (0.70682,0.94138) circle[radius=1.03pt]
+    (0.83146,-0.73372) circle[radius=1.03pt] (0.76945,0.65757) circle[radius=1.03pt]
+    (-0.45643,0.95754) circle[radius=1.03pt] (-0.67946,0.84699) circle[radius=1.03pt]
+    (0.99899,-0.31696) circle[radius=1.03pt] (0.97748,-0.74203) circle[radius=1.03pt]
+    (-0.93819,0.73325) circle[radius=1.03pt] (0.94748,-0.54127) circle[radius=1.03pt]
+    (-0.49357,-0.89550) circle[radius=1.03pt] (-0.86546,-0.64151) circle[radius=1.03pt]
+    (-0.99999,-0.57997) circle[radius=1.03pt];
+  \path[fill=InfVermelhoTexto]
+    (0.01267,-0.45182) circle[radius=1.03pt] (0.58223,0.24632) circle[radius=1.03pt]
+    (-0.07902,0.90146) circle[radius=1.03pt] (-0.17080,-0.85084) circle[radius=1.03pt]
+    (-0.20108,-0.39781) circle[radius=1.03pt] (0.35862,0.36156) circle[radius=1.03pt]
+    (-0.43387,-0.02419) circle[radius=1.03pt] (-0.37806,0.55903) circle[radius=1.03pt]
+    (-0.38607,-0.91199) circle[radius=1.03pt] (-0.53924,0.43763) circle[radius=1.03pt]
+    (-0.41017,-0.83103) circle[radius=1.03pt] (-0.58266,0.75272) circle[radius=1.03pt]
+    (-0.36611,0.28430) circle[radius=1.03pt] (-0.89016,0.03039) circle[radius=1.03pt]
+    (0.57702,0.34134) circle[radius=1.03pt] (-0.67190,0.42820) circle[radius=1.03pt]
+    (0.70770,0.68902) circle[radius=1.03pt] (-0.63878,0.06127) circle[radius=1.03pt]
+    (0.18349,0.00397) circle[radius=1.03pt] (-0.21346,-0.72577) circle[radius=1.03pt]
+    (-0.51440,0.36955) circle[radius=1.03pt] (0.34622,0.51882) circle[radius=1.03pt]
+    (-0.21394,-0.29430) circle[radius=1.03pt] (-0.90103,-0.42464) circle[radius=1.03pt]
+    (0.36062,0.21075) circle[radius=1.03pt] (0.50328,-0.06723) circle[radius=1.03pt]
+    (0.72005,-0.44643) circle[radius=1.03pt] (-0.09199,-0.12405) circle[radius=1.03pt]
+    (0.67118,-0.48048) circle[radius=1.03pt] (0.11213,0.30244) circle[radius=1.03pt]
+    (-0.76730,-0.09271) circle[radius=1.03pt] (0.14215,0.07722) circle[radius=1.03pt]
+    (0.69798,-0.24074) circle[radius=1.03pt] (0.60566,-0.05637) circle[radius=1.03pt]
+    (-0.40223,-0.26628) circle[radius=1.03pt] (0.74463,-0.42009) circle[radius=1.03pt]
+    (-0.75576,-0.33039) circle[radius=1.03pt] (0.43684,-0.17457) circle[radius=1.03pt]
+    (-0.92161,-0.12169) circle[radius=1.03pt] (0.06121,-0.63010) circle[radius=1.03pt]
+    (0.04585,-0.39353) circle[radius=1.03pt] (0.44954,0.00103) circle[radius=1.03pt]
+    (-0.02143,-0.86272) circle[radius=1.03pt] (0.95404,-0.00061) circle[radius=1.03pt]
+    (0.77213,0.47815) circle[radius=1.03pt] (0.91571,-0.09345) circle[radius=1.03pt]
+    (0.70862,-0.41043) circle[radius=1.03pt] (-0.44018,-0.10954) circle[radius=1.03pt]
+    (0.11272,0.31222) circle[radius=1.03pt] (0.15636,0.31482) circle[radius=1.03pt]
+    (0.74122,0.35293) circle[radius=1.03pt] (-0.92781,-0.06680) circle[radius=1.03pt]
+    (-0.60457,-0.33650) circle[radius=1.03pt] (0.59827,0.52043) circle[radius=1.03pt]
+    (-0.57640,0.08826) circle[radius=1.03pt] (-0.33616,-0.37765) circle[radius=1.03pt]
+    (-0.57229,-0.74493) circle[radius=1.03pt] (-0.09465,-0.63416) circle[radius=1.03pt]
+    (0.10284,0.58946) circle[radius=1.03pt] (0.72639,-0.18732) circle[radius=1.03pt]
+    (-0.13707,-0.83036) circle[radius=1.03pt] (-0.81496,-0.17502) circle[radius=1.03pt]
+    (0.86044,0.13950) circle[radius=1.03pt] (-0.71672,-0.16944) circle[radius=1.03pt]
+    (0.21054,-0.41928) circle[radius=1.03pt] (-0.56759,0.64759) circle[radius=1.03pt]
+    (-0.43461,-0.49494) circle[radius=1.03pt] (0.66542,0.22796) circle[radius=1.03pt]
+    (0.47163,-0.68379) circle[radius=1.03pt] (0.41693,0.31458) circle[radius=1.03pt]
+    (-0.23074,0.67720) circle[radius=1.03pt] (-0.30507,-0.88214) circle[radius=1.03pt]
+    (-0.50266,-0.62261) circle[radius=1.03pt] (-0.26018,0.40740) circle[radius=1.03pt]
+    (-0.09211,-0.87566) circle[radius=1.03pt] (0.89359,0.27658) circle[radius=1.03pt]
+    (0.25583,0.51857) circle[radius=1.03pt] (-0.34929,-0.91696) circle[radius=1.03pt]
+    (0.73245,-0.13104) circle[radius=1.03pt] (-0.41212,0.11903) circle[radius=1.03pt]
+    (-0.29256,-0.01884) circle[radius=1.03pt] (-0.18576,-0.15549) circle[radius=1.03pt]
+    (-0.28665,-0.21479) circle[radius=1.03pt] (0.86552,-0.27525) circle[radius=1.03pt]
+    (-0.48659,-0.31427) circle[radius=1.03pt] (-0.95367,-0.00846) circle[radius=1.03pt]
+    (-0.72143,-0.42376) circle[radius=1.03pt] (-0.67747,-0.07940) circle[radius=1.03pt]
+    (0.13440,0.94150) circle[radius=1.03pt] (0.44326,-0.83255) circle[radius=1.03pt]
+    (-0.12013,-0.84119) circle[radius=1.03pt] (0.08469,-0.33784) circle[radius=1.03pt]
+    (0.69091,0.07529) circle[radius=1.03pt] (0.26695,0.29056) circle[radius=1.03pt]
+    (-0.29551,0.32229) circle[radius=1.03pt] (-0.33714,-0.18504) circle[radius=1.03pt]
+    (0.08630,0.77602) circle[radius=1.03pt] (-0.53173,0.17734) circle[radius=1.03pt]
+    (0.10809,0.73092) circle[radius=1.03pt] (-0.05005,-0.48916) circle[radius=1.03pt]
+    (-0.86130,0.32236) circle[radius=1.03pt] (0.58426,-0.69528) circle[radius=1.03pt]
+    (-0.02591,-0.28950) circle[radius=1.03pt] (0.15680,0.81047) circle[radius=1.03pt]
+    (0.48177,0.78472) circle[radius=1.03pt] (-0.01305,0.81693) circle[radius=1.03pt]
+    (-0.91523,0.14602) circle[radius=1.03pt] (-0.30036,0.78672) circle[radius=1.03pt]
+    (-0.58677,0.01667) circle[radius=1.03pt] (0.04241,0.96628) circle[radius=1.03pt]
+    (-0.38585,-0.35859) circle[radius=1.03pt] (-0.16854,-0.17744) circle[radius=1.03pt]
+    (-0.24904,-0.66430) circle[radius=1.03pt] (0.18049,-0.76364) circle[radius=1.03pt]
+    (-0.63416,-0.62780) circle[radius=1.03pt] (-0.02529,0.66353) circle[radius=1.03pt]
+    (0.06447,-0.66311) circle[radius=1.03pt] (-0.18149,0.51244) circle[radius=1.03pt]
+    (0.90418,0.06968) circle[radius=1.03pt] (0.38723,-0.27327) circle[radius=1.03pt]
+    (-0.61299,-0.37846) circle[radius=1.03pt] (0.18486,-0.28281) circle[radius=1.03pt]
+    (-0.08955,0.04635) circle[radius=1.03pt];
+}
+
+\begin{document}
+\maketitle
+
+\begin{frame}[c]{Quando vale a pena paralelizar a simulação?}
+  Cada ponto exige dois sorteios e um teste geométrico. Dividir esse
+  trabalho entre várias \textit{threads} também tem um custo.
+  \vspace{0.55cm}
+
+  \begin{columns}[T,onlytextwidth]
+    \column{.46\textwidth}
+      {\Large\bfseries Carga de trabalho\par}
+      \vspace{0.22cm}
+      Como o número de pontos $N$ afeta o tempo de execução e o erro da estimativa?
+    \column{.47\textwidth}
+      {\Large\bfseries Paralelismo\par}
+      \vspace{0.22cm}
+      Para um mesmo $N$, quanto tempo se ganha ou se perde ao aumentar o número de \textit{threads} $p$?
+  \end{columns}
+\end{frame}
+
+\section{Funcionamento da aplicação}
+
+\begin{frame}[c]{Como a contagem de pontos estima \texorpdfstring{$\pi$}{pi}?}
+  \begin{columns}[c,onlytextwidth]
+    \column{.41\textwidth}
+    \centering
+    \begin{tikzpicture}[x=2.18cm,y=2.18cm]
+      \fill[InfFundo] (-1,-1) rectangle (1,1);
+      \fill[white] (0,0) circle[radius=1];
+      \draw[InfCinzaClaro,line width=.55pt] (-1,-1) rectangle (1,1);
+      \draw[InfTextoSuave,line width=.65pt] (0,0) circle[radius=1];
+      \amostraMC
+      \node[below,font=\scriptsize] at (-1,-1) {$-1$};
+      \node[below,font=\scriptsize] at (1,-1) {$1$};
+      \node[left,font=\scriptsize] at (-1,1) {$1$};
+      \node[left,font=\scriptsize] at (-1,-1) {$-1$};
+    \end{tikzpicture}
+
+    {\footnotesize\alert{\textbf{123 dentro}}\hspace{1em}\textbf{37 fora}}
+    \column{.55\textwidth}
+    Dos $N$ pontos uniformes no quadrado, $M$ satisfazem $x^2+y^2\leq 1$.
+
+    \medskip
+    A razão entre as áreas do círculo e do quadrado é $\pi/4$. Logo,
+    \[
+      \widehat{\pi}=4\,\frac{M}{N}.
+    \]
+    \textbf{Exemplo com os primeiros 160 pontos}
+    \[
+      4\,\frac{123}{160} = \alert{3{,}075}
+    \]
+  \end{columns}
+\end{frame}
+
+\begin{frame}[c]{Um milhão de pontos em quatro \textit{threads}}
+  \centering
+  \begin{tikzpicture}[x=1cm,y=1cm]
+    \draw[line width=.9pt,InfTextoSuave,decorate,decoration={brace,amplitude=5pt}]
+      (0,0.3) -- (13.2,0.3) node[midway,above=5pt,font=\small\bfseries] {Carga total de 1\,000\,000 de pontos};
+    \foreach \i in {0,1,2,3}{
+      \pgfmathsetmacro{\cx}{3.3*\i+1.65}
+      \fill[InfFundo] (\cx-1.58,.08) rectangle (\cx+1.58,-1.2);
+      \fill[InfVermelho] (\cx-1.58,.08) rectangle (\cx+1.58,.01);
+      \node[font=\footnotesize,text=InfTextoSuave] at (\cx,-.32) {\textit{Thread} \i};
+      \node[font=\normalsize\bfseries] at (\cx,-.84) {250\,000};
+      \draw[InfTextoSuave,-{Stealth[length=3.5pt]}] (\cx,-1.28) -- (\cx,-1.7);
+      \node[font=\normalsize] at (\cx,-2) {$M_{\i}$};
+    }
+    \foreach \x in {3.3,6.6,9.9} \node[font=\large] at (\x,-2) {$+$};
+  \end{tikzpicture}
+  \par\medskip
+  \raggedright
+  \begin{itemize}
+    \item \texttt{schedule(static)} distribui as iterações do laço.
+    \item Cada \textit{thread} usa seu próprio gerador \texttt{mt19937} e conta os acertos.
+    \item \texttt{reduction(+:M)} soma as quatro contagens parciais.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[c]{O que entra no tempo de execução?}
+  \centering
+  \begin{tikzpicture}[x=1cm,y=1cm]
+    \draw[InfCinzaClaro,line width=1pt,-{Stealth[length=5pt]}] (0,0) -- (13.6,0);
+    \draw[InfVermelho,line width=2.1pt] (3.1,0) -- (10.5,0);
+    \foreach \x/\lab in {3.1/0,10.5/1}{
+      \fill[InfVermelho] (\x,0) circle[radius=2.7pt];
+      \node[above=3pt] at (\x,0) {$t_{\lab}$};
+    }
+    \node[above=2pt,text=InfVermelhoTexto,font=\bfseries] at (6.8,0) {Região paralela};
+    \node[anchor=north,align=center,font=\small,text=InfTextoSuave] at (1.42,-.28)
+      {Leitura dos\\argumentos e\\configuração};
+    \node[anchor=north,align=center,font=\small] at (6.8,-.28)
+      {Formação da equipe e inicialização\\dos geradores, sorteio, classificação\\e redução das contagens};
+    \node[anchor=north,align=center,font=\small,text=InfTextoSuave] at (12.15,-.28)
+      {Cálculo de $\widehat{\pi}$,\\erros e saída\\em CSV};
+  \end{tikzpicture}
+
+  \vspace{.55cm}
+  {\Large $T=t_1-t_0$}\par\medskip
+  Duas chamadas a \texttt{omp\_get\_wtime()} medem o intervalo em segundos.
+\end{frame}
+
+\section{Coleta e validação dos dados}
+
+\begin{frame}[c]{Como foram planejadas as 80 execuções?}
+  \begin{columns}[c,onlytextwidth]
+    \column{.46\textwidth}
+    \centering
+    \textbf{Repetições por configuração}\par\medskip
+    \renewcommand{\arraystretch}{1.20}
+    \begin{tabular}{@{}crrrr@{}}
+    \toprule
+    & \multicolumn{4}{c}{\textit{Threads} ($p$)}\\
+    \cmidrule(l){2-5}
+    Pontos ($N$) & 1 & 2 & 4 & 8 \\
+    \midrule
+    $10^4$ & 5 & 5 & 5 & 5 \\
+    $10^6$ & 5 & 5 & 5 & 5 \\
+    $10^8$ & 5 & 5 & 5 & 5 \\
+    $10^9$ & 5 & 5 & 5 & 5 \\
+    \bottomrule
+    \end{tabular}
+    \column{.50\textwidth}
+    \textbf{Etapa parcial}\par\smallskip
+    O script \texttt{gera\_layout.R} usou a semente \texttt{20260809} para sortear a ordem e atribuir uma semente distinta a cada execução.
+
+    \medskip
+    O executor descartou o aquecimento com $10^8$ pontos e uma \textit{thread}. Depois, iniciou um processo por linha do plano.
+  \end{columns}
+\end{frame}
+
+\begin{frame}[c]{Como reproduzir uma observação?}
+  \textbf{Primeira execução registrada em \texttt{analise.org}}\par
+  \medskip
+  \begin{center}
+  \begin{tikzpicture}
+    \node[anchor=west,inner sep=0pt,font=\ttfamily] at (0,0) {./bin/monte\_carlo};
+    \foreach \x/\valuex/\lab in {5.5/1000000/Pontos,7.8/1/Threads,9.8/3/Repetição,12.22/585766320/Semente}{
+      \node[font=\ttfamily\bfseries] at (\x,0) {\valuex};
+      \draw[InfVermelho,line width=.8pt] (\x,-.30) -- (\x,-.60);
+      \node[font=\footnotesize,text=InfTextoSuave] at (\x,-.88) {\lab};
+    }
+  \end{tikzpicture}
+  \end{center}
+  \smallskip
+  Cada \textit{thread} inicializa seu gerador com \texttt{std::seed\_seq}, combinando a semente da execução e o identificador da \textit{thread}.
+
+  \medskip
+  \textbf{A repetição identifica a observação.} Alterar apenas esse número preserva a sequência de pontos. Alterar $p$ pode mudar a amostra.
+\end{frame}
+
+\begin{frame}[c]{Quais dados ficam registrados?}
+  \centering
+  \renewcommand{\arraystretch}{1.25}
+  \small
+  \begin{tabular*}{.99\linewidth}{@{\extracolsep{\fill}}lll@{}}
+    \toprule
+    \textbf{Informação} & \textbf{Campos do CSV} & \textbf{Exemplo} \\
+    \midrule
+    Identificação & \texttt{Ordem}, \texttt{Repeticao}, \texttt{Semente} & 1, 3, 585766320 \\
+    Carga & \texttt{N} & 1\,000\,000 \\
+    Equipe & \texttt{Threads}, \texttt{Threads\_Reais} & 1, 1\\
+    Resultado & \texttt{M}, \texttt{Pi\_Estimado} & 785\,794 e 3{,}143176\\
+    Erros & \texttt{Erro\_Abs}, \texttt{Erro\_Rel\_Perc} & 0{,}001583 e 0{,}0504\% \\
+    Tempo & \texttt{Tempo\_Execucao} & 0{,}0472\,s\\
+    \bottomrule
+  \end{tabular*}
+  \par\vspace{.38cm}
+  \raggedright
+  \footnotesize\color{InfTextoSuave}
+  Valores arredondados da etapa parcial. O arquivo \texttt{ambiente.txt} registra o processador, o compilador, a versão do código e a carga do sistema.
+\end{frame}
+
+\begin{frame}[c]{A contagem confere com a estimativa?}
+  \begin{columns}[c,onlytextwidth]
+    \column{.50\textwidth}
+    \textbf{Verificações em R}
+    \begin{itemize}
+      \item Comparar a execução com o plano e conferir as sementes.
+      \item Verificar se a equipe real tem o tamanho solicitado.
+      \item Conferir se $0\leq M\leq N$ e se a diferença entre $\widehat{\pi}$ e $4M/N$ fica abaixo de $10^{-8}$.
+    \end{itemize}
+    \column{.45\textwidth}
+    \centering
+    \textbf{Para a primeira observação}
+    \[
+      \widehat{\pi}=4\,\frac{785\,794}{1\,000\,000}
+    \]
+    {\LARGE\bfseries\color{InfVermelhoTexto}3{,}143176\par}
+    \vspace{.24cm}
+    {\small Erro absoluto de $0{,}001583$\\e erro relativo de $0{,}0504\%$.}
+  \end{columns}
+\end{frame}
+
+\section{Análise de desempenho}
+
+\begin{frame}[c]{Qual é a referência para o ganho de desempenho?}
+  Para cada par $(N,p)$, a análise calcula média, mediana, desvio-padrão e coeficiente de variação dos tempos.
+  \vspace{.3cm}
+  \begin{columns}[T,onlytextwidth]
+    \column{.53\textwidth}\centering
+    \textbf{Speedup}
+    \[
+    S(N,p)=\frac{\overline{T}_{\mathrm{OMP}}(N,1)}
+                   {\overline{T}_{\mathrm{OMP}}(N,p)}
+    \]
+    \column{.43\textwidth}\centering
+    \textbf{Eficiência paralela}
+    \[
+    E(N,p)=\frac{S(N,p)}{p}
+    \]
+  \end{columns}
+  \medskip
+  \begin{block}{Referência da etapa parcial}
+    O numerador é o tempo médio do OpenMP com uma \textit{thread}. A comparação com uma versão sequencial pura exige medir essa versão separadamente.
+  \end{block}
+\end{frame}
+
+% Dados publicados na entrega 02, analise_Rmd.pdf, seção 6.2, p. 5.
+% As quatro alturas são valores da tabela de speedup, arredondados a 2 casas.
+\begin{frame}[c]{Com oito \textit{threads}, o ganho depende da carga}
+  \begin{columns}[c,onlytextwidth]
+    \column{.60\textwidth}
+    \centering
+    \begin{tikzpicture}[x=1.00cm,y=.47cm]
+      \node[anchor=west,font=\footnotesize\bfseries] at (-.3,8.3) {Speedup em relação a uma \textit{thread}};
+      \foreach \y in {0,2,4,6}{
+        \draw[InfLinha] (0,\y)--(7.35,\y);
+        \node[left,font=\scriptsize,text=InfTextoSuave] at (0,\y) {\y};
+      }
+      \foreach \x/\val/\lab/\nx/\col in {1/.46/0{,}46/4/InfTextoSuave,2.75/5.47/5{,}47/6/InfGrafite,4.5/6.23/6{,}23/8/InfGrafite,6.25/6.47/6{,}47/9/InfVermelhoTexto}{
+        \fill[\col] (\x-.49,0) rectangle (\x+.49,\val);
+        \node[above,font=\footnotesize\bfseries,text=\col] at (\x,\val) {$\lab$};
+        \node[below,font=\footnotesize] at (\x,0) {$10^{\nx}$};
+      }
+      \node[below,font=\scriptsize,text=InfTextoSuave] at (3.63,-.85) {Número de pontos};
+    \end{tikzpicture}
+    \column{.36\textwidth}
+    \textbf{Resultados parciais}\par\medskip
+    Com $10^4$ pontos, oito \textit{threads} levaram mais tempo que uma.
+
+    \medskip
+    Com $10^9$ pontos, o tempo médio caiu de 46{,}28\,s para 7{,}15\,s.
+  \end{columns}
+  \vspace{.18cm}
+  {\scriptsize\color{InfTextoSuave}Fonte: análise da etapa 02, seção 6.2, p.~5. Cinco repetições por configuração no Ryzen 5 5500U.\par}
+\end{frame}
+
+% Registro da preparação desta versão. Atualizar após a revisão do autor.
+\begin{frame}[c]{Uso de inteligência artificial nesta versão}
+  \textbf{Material fornecido pelo autor}\par\smallskip
+  O autor enviou ao ChatGPT (OpenAI) o enunciado, as entregas 01 e 02,
+  o relatório preliminar e os modelos em \LaTeX{}.
+
+  \medskip
+  \textbf{Participação do agente}\par\smallskip
+  A pedido do autor, o agente examinou o código, redigiu o relatório
+  e preparou os slides. O gráfico usa os dados da etapa 02.
+
+  \medskip
+  \textbf{Conferência dos dados}\par\smallskip
+  O agente reproduziu em C++ os 785\,794 acertos da primeira observação.
+  A revisão humana do texto e dos valores ainda está pendente.
+\end{frame}
+
+\encerramento
+\end{document}

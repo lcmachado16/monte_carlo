@@ -1,0 +1,717 @@
+%% =====================================================================
+%%  beamerthemeINF.sty
+%%  Tema Beamer do Instituto de Informática da UFRGS
+%%
+%%  Versão 2.0 (2026). Redesenho dos templates originais de
+%%  Ana Lucia Bazzan, Ramon Medrado e Mauricio Lima Pilla (2009),
+%%  seguindo a identidade visual do Instituto de Informática:
+%%    - vermelho INF (RGB 255,0,0), preto, cinzas 127 e 172 e branco;
+%%    - tipografia grotesca (Helvetica / TeX Gyre Heros), como no logotipo;
+%%    - o "ponto" vermelho e o "traço" vermelho do logotipo como motivos.
+%%  Logotipos vetoriais: tema inf-beamer de Bruno Menegola (LPPL 1.3).
+%%
+%%  Uso:  \usetheme{INF}            ou    \usetheme[opções]{INF}
+%%  Opções:
+%%    semsecoes      não gera a página divisória a cada \section
+%%    semprogresso   remove a barra de progresso do rodapé
+%%    semlogo        remove o logotipo do rodapé
+%%    fontepadrao    não troca as fontes (mantém as do documento)
+%%
+%%  Este trabalho pode ser distribuído e/ou modificado sob as condições
+%%  da LaTeX Project Public License, versão 1.3c ou posterior.
+%% =====================================================================
+
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{beamerthemeINF}[2026/12/09 v2.0 Tema Beamer do INF-UFRGS]
+
+\mode<presentation>
+
+%% ---------------------------------------------------------------------
+%%  Opções
+%% ---------------------------------------------------------------------
+\newif\ifinf@secoes      \inf@secoestrue
+\newif\ifinf@progresso   \inf@progressotrue
+\newif\ifinf@logorodape  \inf@logorodapetrue
+\newif\ifinf@fontes      \inf@fontestrue
+
+\DeclareOptionBeamer{semsecoes}{\inf@secoesfalse}
+\DeclareOptionBeamer{semprogresso}{\inf@progressofalse}
+\DeclareOptionBeamer{semlogo}{\inf@logorodapefalse}
+\DeclareOptionBeamer{fontepadrao}{\inf@fontesfalse}
+\ProcessOptionsBeamer
+
+%% ---------------------------------------------------------------------
+%%  Pacotes
+%% ---------------------------------------------------------------------
+\RequirePackage{iftex}
+\RequirePackage{etoolbox}
+\RequirePackage{tikz}
+\RequirePackage{booktabs}
+\RequirePackage{listings}
+\RequirePackage[most]{tcolorbox}
+\ifXeTeX
+  \RequirePackage{microtype}     % XeTeX não tem "tracking"; ver \infespacado
+\else
+  \PassOptionsToPackage{tracking=true}{microtype}
+  \RequirePackage{microtype}
+\fi
+
+%% ---------------------------------------------------------------------
+%%  Cores  (identidade visual do INF)
+%% ---------------------------------------------------------------------
+% Paleta oficial
+\definecolor{InfVermelho}{RGB}{255,0,0}
+\definecolor{InfPreto}{RGB}{0,0,0}
+\definecolor{InfCinza}{RGB}{127,127,127}
+\definecolor{InfCinzaClaro}{RGB}{172,172,172}
+\definecolor{InfBranco}{RGB}{255,255,255}
+
+% Apoio (derivadas da paleta; usadas para legibilidade em tela)
+\definecolor{InfTexto}{RGB}{26,26,26}          % corpo de texto
+\definecolor{InfTextoSuave}{RGB}{96,96,96}     % texto secundário (contraste AA)
+\definecolor{InfVermelhoTexto}{RGB}{224,0,0}   % vermelho para texto pequeno (contraste AA)
+\definecolor{InfFundo}{RGB}{244,244,244}       % fundo de blocos e código
+\definecolor{InfFundoVermelho}{RGB}{255,240,240}
+\definecolor{InfLinha}{RGB}{226,226,226}
+\definecolor{InfGrafite}{RGB}{30,30,30}        % cinza quase preto (fundos escuros)
+
+\setbeamercolor{normal text}{fg=InfTexto, bg=InfBranco}
+\setbeamercolor{background canvas}{bg=InfBranco}
+\setbeamercolor{structure}{fg=InfPreto}
+\setbeamercolor{alerted text}{fg=InfVermelhoTexto}
+\setbeamercolor{example text}{fg=InfTextoSuave}
+
+\setbeamercolor{title}{fg=InfBranco}
+\setbeamercolor{subtitle}{fg=InfCinzaClaro}
+\setbeamercolor{author}{fg=InfBranco}
+\setbeamercolor{institute}{fg=InfCinzaClaro}
+\setbeamercolor{date}{fg=InfCinzaClaro}
+\setbeamercolor{rotulo}{fg=InfCinza}
+
+\setbeamercolor{frametitle}{fg=InfPreto}
+\setbeamercolor{framesubtitle}{fg=InfTextoSuave}
+\setbeamercolor{footline}{fg=InfTextoSuave}
+
+\setbeamercolor{item}{fg=InfVermelho}
+\setbeamercolor{subitem}{fg=InfCinza}
+\setbeamercolor{subsubitem}{fg=InfCinza}
+\setbeamercolor{enumerate item}{fg=InfVermelhoTexto}
+\setbeamercolor{enumerate subitem}{fg=InfTextoSuave}
+\setbeamercolor{description item}{fg=InfPreto}
+
+% Número grande das divisórias de seção (troque, p.ex., por fg=InfBranco)
+\setbeamercolor{section number}{fg=InfVermelho}
+
+\setbeamercolor{section in toc}{fg=InfPreto}
+\setbeamercolor{section in toc shaded}{fg=InfCinzaClaro}
+\setbeamercolor{subsection in toc}{fg=InfTextoSuave}
+\setbeamercolor{subsection in toc shaded}{fg=InfCinzaClaro}
+
+\setbeamercolor{caption name}{fg=InfPreto}
+\setbeamercolor{caption}{fg=InfTextoSuave}
+\setbeamercolor{footnote}{fg=InfTextoSuave}
+\setbeamercolor{footnote mark}{fg=InfVermelhoTexto}
+
+\setbeamercolor{block title}{fg=InfPreto}
+\setbeamercolor{block title alerted}{fg=InfVermelhoTexto}
+\setbeamercolor{block title example}{fg=InfTextoSuave}
+\setbeamercolor{block body}{fg=InfTexto}
+
+\setbeamercolor{bibliography item}{fg=InfVermelhoTexto}
+\setbeamercolor{bibliography entry author}{fg=InfPreto}
+\setbeamercolor{bibliography entry title}{fg=InfTexto}
+\setbeamercolor{bibliography entry location}{fg=InfTextoSuave}
+\setbeamercolor{bibliography entry note}{fg=InfTextoSuave}
+
+%% ---------------------------------------------------------------------
+%%  Fontes  (grotesca, como o logotipo)
+%% ---------------------------------------------------------------------
+\ifinf@fontes
+  \ifPDFTeX
+    \RequirePackage[T1]{fontenc}
+    \IfFileExists{tgheros.sty}{\RequirePackage{tgheros}}{\RequirePackage[scaled]{helvet}}
+    \IfFileExists{zi4.sty}{\RequirePackage[varqu,varl,scaled=0.96]{zi4}}{}
+  \else
+    \RequirePackage{fontspec}
+    \IfFontExistsTF{TeX Gyre Heros}{\setsansfont{TeX Gyre Heros}}{}
+    \IfFontExistsTF{Inconsolatazi4}{\setmonofont{Inconsolatazi4}[Scale=MatchLowercase]}{}
+  \fi
+\fi
+
+\setbeamerfont{title}{size=\huge, series=\bfseries}
+\setbeamerfont{subtitle}{size=\large, series=\mdseries}
+\setbeamerfont{author}{size=\normalsize, series=\bfseries}
+\setbeamerfont{institute}{size=\footnotesize}
+\setbeamerfont{date}{size=\footnotesize}
+\setbeamerfont{rotulo}{size=\fontsize{6}{7.5}, series=\bfseries}
+
+\setbeamerfont{frametitle}{size=\Large, series=\bfseries}
+\setbeamerfont{framesubtitle}{size=\small, series=\mdseries}
+\setbeamerfont{footline}{size=\fontsize{6}{7.5}}
+
+\setbeamerfont{section title}{size=\LARGE, series=\bfseries}
+\setbeamerfont{section number}{size=\fontsize{92}{92}, series=\bfseries}
+\setbeamerfont{section in toc}{size=\normalsize, series=\bfseries}
+\setbeamerfont{subsection in toc}{size=\small, series=\mdseries}
+
+\setbeamerfont{block title}{size=\normalsize, series=\bfseries}
+\setbeamerfont{caption}{size=\footnotesize}
+\setbeamerfont{caption name}{series=\bfseries}
+\setbeamerfont{description item}{series=\bfseries}
+\setbeamerfont{destaque}{size=\huge, series=\bfseries}
+\setbeamerfont{encerramento}{size=\fontsize{46}{50}, series=\bfseries}
+\setbeamerfont{footnote}{size=\scriptsize}
+
+% Espaçamento entre letras para rótulos em caixa alta (como no logotipo)
+\ifXeTeX
+  \newcommand{\infespacado}[1]{{\addfontfeatures{LetterSpace=9}#1}}
+\else
+  \newcommand{\infespacado}[1]{\textls[90]{#1}}
+\fi
+\newcommand{\inf@rotulo}[1]{\infespacado{\MakeUppercase{#1}}}
+
+%% ---------------------------------------------------------------------
+%%  Dimensões e metadados
+%% ---------------------------------------------------------------------
+\newlength{\infmargem}
+\setlength{\infmargem}{1cm}
+\setbeamersize{text margin left=\infmargem, text margin right=\infmargem}
+
+% Conteúdo alinhado ao topo, logo abaixo do título (use [c] para centralizar)
+\beamer@centeredfalse
+
+% Metadados extras
+\def\inf@contexto{}
+\def\inf@email{}
+\def\inf@pagina{}
+\newcommand{\evento}[1]{\def\inf@contexto{#1}}
+\newcommand{\disciplina}[1]{\def\inf@contexto{#1}}
+\newcommand{\email}[1]{\def\inf@email{#1}}
+\newcommand{\pagina}[1]{\def\inf@pagina{#1}}
+\newcommand{\insertcontexto}{\inf@contexto}
+
+% Logotipos vetoriais (procura em ./logos/ e na pasta atual)
+\IfFileExists{logos/inf-logo-fundo-claro.pdf}
+  {\newcommand{\inf@logoclaro}{logos/inf-logo-fundo-claro}}
+  {\newcommand{\inf@logoclaro}{inf-logo-fundo-claro}}
+\IfFileExists{logos/inf-logo-fundo-escuro.pdf}
+  {\newcommand{\inf@logoescuro}{logos/inf-logo-fundo-escuro}}
+  {\newcommand{\inf@logoescuro}{inf-logo-fundo-escuro}}
+
+% Títulos não hifenizam
+\newcommand{\inf@semhifen}{\hyphenpenalty=10000\exhyphenpenalty=10000\relax}
+
+% Número com dois dígitos: 1 -> 01
+\newcommand{\inf@doisdigitos}[1]{\ifnum#1<10 0\fi\number#1}
+
+%% ---------------------------------------------------------------------
+%%  Elementos gráficos
+%% ---------------------------------------------------------------------
+% Traço vermelho (o sublinhado de "UFRGS" no logotipo)
+\newcommand{\inftraco}[1][0.9cm]{{\color{InfVermelho}\rule{#1}{2.2pt}}}
+% Ponto vermelho (o ponto de ".inf")
+\newcommand{\infponto}[1][0.32em]{%
+  \tikz[baseline]\fill[InfVermelho](0,0)++(#1,0)circle[radius=#1];}
+
+% Malha de pontos que surge da esquerda para a direita (fundos escuros):
+% "pixels" que evocam o ponto do logotipo.
+% \inf@malha{x0}{x1}{y0}{y1}{passo}  -- x e y em fração do papel
+\newcommand{\inf@malha}[5]{%
+  \pgfmathsetlengthmacro{\inf@x@a}{#1*\paperwidth}%
+  \pgfmathsetlengthmacro{\inf@x@b}{#2*\paperwidth}%
+  \pgfmathsetlengthmacro{\inf@y@a}{#3*\paperheight}%
+  \pgfmathsetlengthmacro{\inf@y@b}{#4*\paperheight}%
+  \pgfmathtruncatemacro{\inf@nx}{(\inf@x@b-\inf@x@a)/(#5)}%
+  \pgfmathtruncatemacro{\inf@ny}{(\inf@y@b-\inf@y@a)/(#5)}%
+  \foreach \inf@i in {0,...,\inf@nx}{%
+    \pgfmathsetmacro{\inf@op}{0.26*(\inf@i/\inf@nx)^1.7}%
+    \foreach \inf@j in {0,...,\inf@ny}{%
+      \fill[InfBranco, fill opacity=\inf@op]
+        (\inf@x@b-\inf@nx*#5+\inf@i*#5, \inf@y@a+\inf@j*#5) circle[radius=0.62pt];
+    }%
+  }%
+}
+
+% Fundo preto de página inteira com a malha; #1 = desenho adicional.
+% Fica no template "background", que é desenhado a partir da origem da
+% página: não precisa de "remember picture" nem de compilação extra.
+\newcommand{\inf@fundoescuro}[2][0.52]{%
+  \begin{tikzpicture}
+    \useasboundingbox (0,0) rectangle (\paperwidth,\paperheight);
+    \fill[InfPreto] (0,0) rectangle (\paperwidth,\paperheight);
+    \inf@malha{#1}{0.965}{0.09}{0.93}{0.30cm}
+    #2
+  \end{tikzpicture}}
+
+%% ---------------------------------------------------------------------
+%%  Navegação e cabeçalho
+%% ---------------------------------------------------------------------
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{headline}{}
+
+% Fundo especial (capa, divisórias): \titlepage e \sectionpage definem
+% globalmente o desenho de página inteira; ele vale até o fim do quadro.
+\def\inf@fundoespecial{}
+\setbeamertemplate{background}{\inf@fundoespecial}
+\apptocmd{\beamer@reseteecodes}{\gdef\inf@fundoespecial{}}{}{}
+
+%% ---------------------------------------------------------------------
+%%  Título do quadro
+%%  Rótulo da seção (cinza, caixa alta espaçada) / título / traço vermelho:
+%%  a mesma composição de "INSTITUTO DE INFORMÁTICA / UFRGS / ——"
+%% ---------------------------------------------------------------------
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip
+  \vskip0.52cm
+  \begin{beamercolorbox}[wd=\paperwidth, leftskip=\infmargem,
+      rightskip=\infmargem, sep=0pt]{frametitle}%
+    \rightskip=\dimexpr\infmargem\relax plus 1fil\relax
+    \ifnum\c@section>0\relax
+      {\usebeamerfont{rotulo}\usebeamercolor[fg]{rotulo}%
+       {\color{InfVermelhoTexto}\inf@doisdigitos{\c@section}}\hspace{0.7em}%
+       \inf@rotulo{\insertsectionhead}\par}%
+      \vskip3.5pt
+    \fi
+    {\usebeamerfont{frametitle}\linespread{0.95}\selectfont\inf@semhifen
+     \strut\insertframetitle\par}%
+    \ifx\insertframesubtitle\@empty\else
+      \vskip1pt
+      {\usebeamerfont{framesubtitle}\usebeamercolor[fg]{framesubtitle}%
+       \insertframesubtitle\par}%
+    \fi
+    \vskip4.5pt
+    \inftraco\par
+  \end{beamercolorbox}%
+  \vskip-0.1cm
+}
+\setbeamertemplate{frametitle continuation}{%
+  \ifnum\insertcontinuationcount>1\relax
+    {\color{InfCinza}\mdseries\ (cont.)}%
+  \fi}
+
+%% ---------------------------------------------------------------------
+%%  Rodapé: logotipo · título curto · número  +  barra de progresso
+%% ---------------------------------------------------------------------
+\newcommand{\inf@barraprogresso}{%
+  \ifinf@progresso
+    \begin{tikzpicture}[x=1pt, y=1pt]
+      \useasboundingbox (0,0) rectangle (\paperwidth,1.6pt);
+      \fill[InfLinha] (0,0) rectangle (\paperwidth,1.6pt);
+      \pgfmathsetmacro{\inf@frac}{min(1,
+        \insertframenumber/max(1,\inserttotalframenumber))}%
+      \fill[InfVermelho] (0,0) rectangle (\inf@frac\paperwidth,1.6pt);
+    \end{tikzpicture}%
+  \else
+    \rule{0pt}{1.6pt}%
+  \fi}
+
+% Título curto sem quebras de linha (\\ vira espaço)
+\newcommand{\inf@titulocurto}{%
+  {\let\thanks\@gobble\def\\{ }\beamer@shorttitle}}
+
+\setbeamertemplate{footline}{%
+  \ifx\inf@fundoespecial\@empty
+  \usebeamerfont{footline}\usebeamercolor[fg]{footline}%
+  \hbox to \paperwidth{%
+    \hskip\infmargem
+    \hbox to 0.14\paperwidth{%
+      \ifinf@logorodape
+        \raisebox{-1pt}{\includegraphics[height=0.5cm]{\inf@logoclaro}}%
+      \fi\hfil}%
+    \hfil
+    \hbox{\infespacado{\inf@titulocurto}%
+      \ifx\inf@contexto\@empty\else
+        \hspace{0.6em}{\color{InfCinzaClaro}|}\hspace{0.6em}\infespacado{\inf@contexto}%
+      \fi}%
+    \hfil
+    \hbox to 0.14\paperwidth{\hfil
+      {\usebeamercolor[fg]{normal text}\bfseries\insertframenumber}%
+      \hspace{0.15em}{\color{InfCinzaClaro}/}\hspace{0.15em}%
+      \inserttotalframenumber}%
+    \hskip\infmargem}%
+  \vskip0.28cm
+  \inf@barraprogresso
+  \fi
+}
+
+%% ---------------------------------------------------------------------
+%%  Listas
+%% ---------------------------------------------------------------------
+\setbeamertemplate{itemize item}{%
+  \raisebox{0.06em}{\tikz\fill[InfVermelho] (0,0) circle[radius=0.2em];}}
+\setbeamertemplate{itemize subitem}{%
+  \raisebox{0.12em}{\tikz\draw[InfCinza, line width=0.7pt] (0,0) circle[radius=0.15em];}}
+\setbeamertemplate{itemize subsubitem}{%
+  \raisebox{0.24em}{\color{InfCinzaClaro}\rule{0.42em}{0.7pt}}}
+
+\setbeamertemplate{enumerate item}{%
+  \usebeamercolor[fg]{enumerate item}\bfseries\insertenumlabel.}
+\setbeamertemplate{enumerate subitem}{%
+  \usebeamercolor[fg]{enumerate subitem}\bfseries\insertsubenumlabel.}
+\setbeamertemplate{enumerate subsubitem}{%
+  \usebeamercolor[fg]{enumerate subitem}\insertsubsubenumlabel.}
+
+\setlength{\leftmargini}{1.15em}
+\setlength{\leftmarginii}{1.1em}
+\setlength{\leftmarginiii}{1.1em}
+\setbeamertemplate{itemize/enumerate body begin}{\setlength{\itemsep}{0.35em}}
+\setbeamertemplate{itemize/enumerate subbody begin}{\setlength{\itemsep}{0.15em}\small}
+\setbeamertemplate{itemize/enumerate subsubbody begin}{\footnotesize}
+
+\setbeamertemplate{description item}{\insertdescriptionitem}
+
+%% ---------------------------------------------------------------------
+%%  Sumário
+%% ---------------------------------------------------------------------
+\setbeamertemplate{section in toc}{%
+  \leavevmode
+  \hbox to 2.1em{{\color{InfVermelhoTexto}\usebeamerfont{section in toc}%
+    \inf@doisdigitos{\inserttocsectionnumber}}\hfil}%
+  {\usebeamerfont{section in toc}\usebeamercolor[fg]{section in toc}%
+   \inserttocsection}\par}
+\setbeamertemplate{section in toc shaded}{%
+  \leavevmode
+  \hbox to 2.1em{{\usebeamercolor[fg]{section in toc shaded}%
+    \usebeamerfont{section in toc}\inf@doisdigitos{\inserttocsectionnumber}}\hfil}%
+  {\usebeamerfont{section in toc}\usebeamercolor[fg]{section in toc shaded}%
+   \inserttocsection}\par}
+\setbeamertemplate{subsection in toc}{%
+  \leavevmode\hskip2.1em%
+  {\usebeamerfont{subsection in toc}\usebeamercolor[fg]{subsection in toc}%
+   \inserttocsubsection}\par}
+\setbeamertemplate{subsection in toc shaded}{%
+  \leavevmode\hskip2.1em%
+  {\usebeamerfont{subsection in toc}\usebeamercolor[fg]{subsection in toc shaded}%
+   \inserttocsubsection}\par}
+
+%% ---------------------------------------------------------------------
+%%  Blocos (bloco, alerta, exemplo; teoremas herdam o estilo)
+%% ---------------------------------------------------------------------
+\tcbset{
+  inf bloco/.style={
+    enhanced, breakable=false, arc=0pt, outer arc=0pt, boxrule=0pt,
+    frame hidden, colback=InfFundo,
+    borderline west={2.4pt}{0pt}{#1},
+    left=9pt, right=9pt, top=6pt, bottom=7pt, boxsep=0pt,
+    before skip=0.5em, after skip=0.6em,
+    fontupper=\usebeamercolor[fg]{block body},
+  },
+}
+\newcommand{\inf@titulobloco}[1]{%
+  \ifx\insertblocktitle\@empty\else
+    {\upshape\usebeamerfont{block title}#1\insertblocktitle\par}\vskip3pt
+  \fi}
+
+\setbeamertemplate{block begin}{%
+  \begin{tcolorbox}[inf bloco=InfPreto]%
+  \inf@titulobloco{\usebeamercolor[fg]{block title}}}
+\setbeamertemplate{block end}{\end{tcolorbox}}
+
+\setbeamertemplate{block alerted begin}{%
+  \begin{tcolorbox}[inf bloco=InfVermelho, colback=InfFundoVermelho]%
+  \inf@titulobloco{\usebeamercolor[fg]{block title alerted}}}
+\setbeamertemplate{block alerted end}{\end{tcolorbox}}
+
+\setbeamertemplate{block example begin}{%
+  \begin{tcolorbox}[inf bloco=InfCinzaClaro]%
+  \inf@titulobloco{\usebeamercolor[fg]{block title example}}}
+\setbeamertemplate{block example end}{\end{tcolorbox}}
+
+\setbeamertemplate{theorems}[numbered]
+\setbeamertemplate{proof begin}{%
+  \par\vskip0.3em{\bfseries\color{InfTextoSuave}\insertproofname}\hspace{0.4em}}
+\setbeamertemplate{proof end}{\par\vskip0.3em}
+\setbeamertemplate{qed symbol}{{\color{InfVermelho}\rule{0.48em}{0.48em}}}
+
+% Nomes dos ambientes em português, qualquer que seja a opção do babel
+% (brazil, brazilian, portuguese, portuges...). O translator procura pelo
+% nome exato da língua do babel, por isso registramos todas as variantes.
+\newcommand{\inf@traduzir}[1]{%
+  \deftranslation[to=#1]{Theorem}{Teorema}%
+  \deftranslation[to=#1]{Theorems}{Teoremas}%
+  \deftranslation[to=#1]{Definition}{Definição}%
+  \deftranslation[to=#1]{Definitions}{Definições}%
+  \deftranslation[to=#1]{Example}{Exemplo}%
+  \deftranslation[to=#1]{Examples}{Exemplos}%
+  \deftranslation[to=#1]{Corollary}{Corolário}%
+  \deftranslation[to=#1]{Lemma}{Lema}%
+  \deftranslation[to=#1]{Fact}{Fato}%
+  \deftranslation[to=#1]{Facts}{Fatos}%
+  \deftranslation[to=#1]{Proof}{Demonstração}%
+  \deftranslation[to=#1]{Problem}{Problema}%
+  \deftranslation[to=#1]{Solution}{Solução}%
+}
+\AtBeginDocument{%
+  \ifcsdef{deftranslation}{%
+    \inf@traduzir{brazil}\inf@traduzir{brazilian}%
+    \inf@traduzir{portuguese}\inf@traduzir{portuges}%
+    \inf@traduzir{Brazilian}\inf@traduzir{Portuguese}%
+  }{}}
+
+%% ---------------------------------------------------------------------
+%%  Legendas, notas e referências
+%% ---------------------------------------------------------------------
+\setbeamertemplate{caption}[numbered]
+\setbeamertemplate{caption label separator}{\hspace{0.5em}}
+\setbeamertemplate{footnote}{%
+  \parindent 0em\noindent
+  \raggedright
+  \hbox to 0.8em{\hfil\usebeamercolor[fg]{footnote mark}\insertfootnotemark}\insertfootnotetext\par}
+\setbeamertemplate{bibliography item}{\insertbiblabel}
+
+%% ---------------------------------------------------------------------
+%%  Código-fonte (listings)
+%% ---------------------------------------------------------------------
+\lstdefinestyle{inf}{
+  basicstyle=\ttfamily\footnotesize\color{InfTexto},
+  keywordstyle=\bfseries\color{InfPreto},
+  commentstyle=\color{InfCinza},
+  stringstyle=\color{InfVermelhoTexto},
+  numberstyle=\tiny\color{InfCinzaClaro}, numbers=left, numbersep=9pt,
+  backgroundcolor=\color{InfFundo},
+  frame=l, framerule=2.4pt, rulecolor=\color{InfVermelho},
+  framesep=0pt, xleftmargin=24pt, framexleftmargin=24pt,
+  framextopmargin=5pt, framexbottommargin=5pt,
+  aboveskip=0.6em, belowskip=0.4em,
+  columns=fullflexible, keepspaces=true, showstringspaces=false,
+  breaklines=true, tabsize=4, upquote=true,
+  extendedchars=true, inputencoding=utf8,
+  literate=
+    {á}{{\'a}}1 {à}{{\`a}}1 {â}{{\^a}}1 {ã}{{\~a}}1
+    {é}{{\'e}}1 {ê}{{\^e}}1 {í}{{\'i}}1 {ó}{{\'o}}1
+    {ô}{{\^o}}1 {õ}{{\~o}}1 {ú}{{\'u}}1 {ü}{{\"u}}1 {ç}{{\c{c}}}1
+    {Á}{{\'A}}1 {À}{{\`A}}1 {Â}{{\^A}}1 {Ã}{{\~A}}1
+    {É}{{\'E}}1 {Ê}{{\^E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1
+    {Ô}{{\^O}}1 {Õ}{{\~O}}1 {Ú}{{\'U}}1 {Ç}{{\c{C}}}1,
+}
+\lstset{style=inf}
+
+%% ---------------------------------------------------------------------
+%%  Gráficos (pgfplots): se o pacote for carregado, já usa a paleta INF
+%% ---------------------------------------------------------------------
+\AtBeginDocument{%
+  \@ifpackageloaded{pgfplots}{%
+    \pgfplotscreateplotcyclelist{inf}{%
+      {InfPreto, mark=*},
+      {InfVermelho, mark=square*},
+      {InfCinza, mark=triangle*},
+      {InfCinzaClaro, mark=diamond*}}%
+    \pgfplotsset{
+      every axis/.append style={
+        axis line style={InfCinzaClaro},
+        tick style={InfCinzaClaro},
+        major grid style={InfLinha},
+        tick label style={font=\scriptsize, text=InfTextoSuave},
+        label style={font=\footnotesize, text=InfTexto},
+        title style={font=\footnotesize\bfseries},
+        legend style={draw=none, fill=none, font=\scriptsize,
+                      text=InfTexto},
+        legend cell align=left,
+        cycle list name=inf,
+      },
+      every axis plot/.append style={line width=1.1pt, mark size=1.5pt},
+    }%
+  }{}%
+}
+
+%% ---------------------------------------------------------------------
+%%  Capa
+%% ---------------------------------------------------------------------
+\newbox\inf@caixa
+\newlength{\inf@alturacapa}
+% Mede o título na largura da capa; devolve a altura em \dimen@
+\newcommand{\inf@medirtitulo}{%
+  \setbox\inf@caixa\vbox{\hsize=0.78\paperwidth
+    \inf@semhifen\rightskip=0pt plus 1fil\relax
+    \usebeamerfont{title}\linespread{0.98}\selectfont\inserttitle\par}%
+  \dimen@=\dimexpr\ht\inf@caixa+\dp\inf@caixa\relax}
+
+\newcommand{\inf@desenhacapa}{%
+  % Títulos longos (mais de ~3 linhas) diminuem um ou dois tamanhos
+  \inf@medirtitulo
+  \ifdim\dimen@>0.29\paperheight
+    \setbeamerfont{title}{size=\LARGE}\inf@medirtitulo
+    \ifdim\dimen@>0.29\paperheight
+      \setbeamerfont{title}{size=\Large}%
+    \fi
+  \fi
+  % Altura da coluna entre o logotipo e a margem inferior
+  \setlength{\inf@alturacapa}{\dimexpr0.905\paperheight-0.0915\paperwidth-1.52cm\relax}%
+  \inf@fundoescuro[0.50]{%
+    % logotipo
+    \node[anchor=north west, inner sep=0pt] (inf-logo) at (\infmargem, \paperheight-0.8cm)
+      {\includegraphics[width=0.165\paperwidth]{\inf@logoescuro}};
+    % rótulo (evento ou disciplina)
+    \ifx\inf@contexto\@empty\else
+      \node[anchor=north east, inner sep=0pt, align=right, text=InfCinzaClaro,
+            font=\usebeamerfont{rotulo}]
+        at (\paperwidth-\infmargem, \paperheight-0.92cm) {\inf@rotulo{\inf@contexto}};
+    \fi
+    % coluna única: título no alto, autoria embaixo (nunca se sobrepõem)
+    \node[anchor=north west, inner sep=0pt, text width=0.78\paperwidth, align=flush left]
+      at ([yshift=-0.095\paperheight]inf-logo.south west)
+      {%
+        \begin{minipage}[t][\inf@alturacapa][t]{\linewidth}
+          \inf@semhifen\raggedright
+          {\usebeamerfont{title}\usebeamercolor[fg]{title}%
+           \linespread{0.98}\selectfont\inserttitle\par}%
+          \ifx\insertsubtitle\@empty\else
+            \vskip0.45em
+            {\usebeamerfont{subtitle}\usebeamercolor[fg]{subtitle}%
+             \linespread{1.05}\selectfont\insertsubtitle\par}%
+          \fi
+          \vskip0.95em
+          \inftraco[1.3cm]\par
+          \vfill
+          \begin{minipage}[b]{0.62\paperwidth}
+            \raggedright
+            {\usebeamerfont{author}\usebeamercolor[fg]{author}\insertauthor\par}%
+            \ifx\insertinstitute\@empty\else
+              \vskip0.25em
+              {\usebeamerfont{institute}\usebeamercolor[fg]{institute}%
+               \linespread{1.05}\selectfont\insertinstitute\par}%
+            \fi
+          \end{minipage}%
+        \end{minipage}%
+      };
+    % data, à direita
+    \ifx\insertdate\@empty\else
+      \node[anchor=south east, inner sep=0pt, align=right]
+        at (\paperwidth-\infmargem, 0.72cm)
+        {\usebeamerfont{date}\usebeamercolor[fg]{date}\insertdate};
+    \fi
+  }}
+
+% O template apenas troca o fundo e esconde o rodapé deste quadro.
+\setbeamertemplate{title page}{\gdef\inf@fundoespecial{\inf@desenhacapa}}
+
+% \maketitle gera um quadro sem rodapé e fora da contagem
+\renewcommand{\maketitle}{%
+  \ifbeamer@inframe
+    \titlepage
+  \else
+    \frame[plain,noframenumbering]{\titlepage}%
+  \fi}
+
+%% ---------------------------------------------------------------------
+%%  Divisória de seção
+%% ---------------------------------------------------------------------
+\newcommand{\inf@desenhasecao}{%
+  \inf@fundoescuro[0.58]{%
+    % título da seção (cresce para cima a partir de uma base fixa)
+    \node[anchor=south west, inner sep=0pt, text width=0.66\paperwidth, align=flush left]
+      (inf-secao) at (\infmargem, 0.255\paperheight)
+      {%
+        {\usebeamerfont{section title}\color{InfBranco}\inf@semhifen
+         \linespread{0.98}\selectfont\insertsectionhead\par}%
+        \vskip0.85em
+        \inftraco[1.3cm]\par
+      };
+    % número grande, logo acima do título
+    \node[anchor=base west, inner sep=0pt, font=\usebeamerfont{section number}]
+      at ([xshift=-0.08\infmargem, yshift=0.62cm]inf-secao.north west)
+      {\usebeamercolor[fg]{section number}\inf@doisdigitos{\c@section}};
+    % mapa das seções: um ponto por seção, o atual em vermelho
+    \ifnum\inf@totalsecoes>0\relax
+      \foreach \inf@k in {1,...,\inf@totalsecoes}{%
+        \pgfmathsetlengthmacro{\inf@px}{\infmargem+2.4pt+(\inf@k-1)*0.42cm}%
+        \ifnum\inf@k<\c@section
+          \fill[InfCinza] (\inf@px, 0.95cm) circle[radius=2.1pt];
+        \else\ifnum\inf@k=\c@section
+          \fill[InfVermelho] (\inf@px, 0.95cm) circle[radius=3.4pt];
+        \else
+          \draw[InfCinza, line width=0.7pt] (\inf@px, 0.95cm) circle[radius=2.1pt];
+        \fi\fi
+      }
+      \node[anchor=west, inner sep=0pt, font=\usebeamerfont{rotulo}, text=InfCinza]
+        at (\infmargem+\inf@totalsecoes*0.42cm+0.25cm, 0.95cm)
+        {\inf@rotulo{\inf@doisdigitos{\c@section}\,/\,\inf@doisdigitos{\inf@totalsecoes}}};
+    \fi
+  }}
+
+\setbeamertemplate{section page}{\gdef\inf@fundoespecial{\inf@desenhasecao}}
+
+% Total de seções do corpo principal (sem o apêndice), gravado no .aux
+\providecommand{\inf@totalsecoes}{0}
+\newcount\inf@secoesprincipais
+\AtEndDocument{%
+  \ifnum\inf@secoesprincipais=0\relax\global\inf@secoesprincipais=\c@section\fi
+  \immediate\write\@auxout{\gdef\string\inf@totalsecoes{\the\inf@secoesprincipais}}}
+\pretocmd{\appendix}{\global\inf@secoesprincipais=\c@section\relax}{}{}
+
+\ifinf@secoes
+  \AtBeginSection{%
+    \ifbeamer@inappendix\else
+      \frame[plain,noframenumbering]{\sectionpage}%
+    \fi}
+\fi
+
+%% ---------------------------------------------------------------------
+%%  Quadro de destaque:  \begin{frame}[destaque] Frase forte \end{frame}
+%%  (as mudanças valem só para este quadro)
+%% ---------------------------------------------------------------------
+\newif\ifinf@destaque
+\def\inf@aofinaldoquadro{}
+\pretocmd{\endbeamer@frameslide}{\inf@aofinaldoquadro}{}{}
+\define@key{beamerframe}{destaque}[true]{%
+  \global\inf@destaquetrue
+  \begingroup
+    \setkeys{beamerframe}{c}%
+    \setbeamertemplate{footline}{}%
+    \setbeamertemplate{frametitle}{}%
+    \setbeamercolor{normal text}{fg=InfBranco, bg=InfPreto}%
+    \setbeamercolor{alerted text}{fg=InfVermelho}%
+    \setbeamercolor{structure}{fg=InfBranco}%
+    \setbeamertemplate{background}{\inf@fundoescuro[0.60]{}}%
+    \def\inf@aofinaldoquadro{\par\vskip0.9em{\normalsize\inftraco[1.3cm]\par}}%
+    \centering
+    \usebeamercolor[fg]{normal text}%
+    \usebeamerfont{destaque}\linespread{1.02}\selectfont
+}
+\apptocmd{\beamer@reseteecodes}{%
+  \ifinf@destaque
+    \endgroup
+    \global\inf@destaquefalse
+  \fi}{}{}
+
+%% ---------------------------------------------------------------------
+%%  Encerramento:  \encerramento   ou   \encerramento[Até logo]
+%%  A palavra termina com o ponto vermelho do logotipo. A versão com
+%%  asterisco omite o ponto:  \encerramento*[Perguntas?]
+%% ---------------------------------------------------------------------
+\newcommand{\inf@palavrafinal}{Obrigado}
+\newcommand{\inf@desenhaencerramento}{%
+  \inf@fundoescuro[0.52]{%
+    \node[anchor=base west, inner sep=0pt, font=\usebeamerfont{encerramento},
+          text=InfBranco]
+      at (0.97\infmargem, 0.52\paperheight)
+      {\inf@palavrafinal\ifinf@pontofinal\kern0.06em\tikz[baseline]\fill[InfVermelho]
+         (0.155em,0.155em) circle[radius=0.155em];\fi};
+    \node[anchor=north west, inner sep=0pt, text width=0.6\paperwidth, align=flush left]
+      at (\infmargem, 0.43\paperheight)
+      {%
+        {\usebeamerfont{author}\color{InfBranco}\insertauthor\par}%
+        \ifx\inf@email\@empty\else
+          \vskip0.3em{\footnotesize\color{InfCinzaClaro}\inf@email\par}%
+        \fi
+        \ifx\inf@pagina\@empty\else
+          \vskip0.1em{\footnotesize\color{InfCinzaClaro}\inf@pagina\par}%
+        \fi
+      };
+    \node[anchor=south west, inner sep=0pt] at (\infmargem, 0.72cm)
+      {\includegraphics[width=0.13\paperwidth]{\inf@logoescuro}};
+  }}
+
+\newif\ifinf@pontofinal
+\newcommand{\encerramento}{%
+  \@ifstar{\inf@pontofinalfalse\inf@encerramento}%
+          {\inf@pontofinaltrue\inf@encerramento}}
+\newcommand{\inf@encerramento}[1][Obrigado]{%
+  \renewcommand{\inf@palavrafinal}{#1}%
+  \begingroup
+    \setbeamertemplate{background}{\inf@desenhaencerramento}%
+    \frame[plain,noframenumbering]{}%
+  \endgroup}
+
+\mode<all>
+\endinput

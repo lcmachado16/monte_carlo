@@ -1,0 +1,258 @@
+% Análise de Desempenho | Lucas C. Machado
+% Texto da etapa parcial, adaptado de relatorio.tex para o modelo fornecido
+% em acmart-primary/samples/acmsmall.tex (acmart 2.21).
+% Na pasta deste arquivo, execute latexmk -pdf relatorio.tex
+% nonacm mantém a diagramação acmsmall sem dados editoriais fictícios.
+\documentclass[acmsmall,nonacm]{acmart}
+\settopmatter{printacmref=false,printccs=false,printfolios=true}
+\authorsaddresses{}
+% Se a classe não encontrou o conjunto de fontes ACM, preserva os
+% caracteres acentuados e os sublinhados no texto extraído do PDF.
+\IfPackageLoadedTF{libertine}{}{%
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+}
+\usepackage{babel}
+\babelprovide[import,main]{brazilian}
+\hypersetup{pdflang={pt-BR}}
+
+\begin{document}
+\renewcommand{\keywordsname}{Palavras-chave}
+\renewcommand{\tablename}{Tabela}
+\renewcommand{\figurename}{Figura}
+\title[Monte Carlo com OpenMP]{Estimativa de \texorpdfstring{$\pi$}{pi} por Monte Carlo com OpenMP}
+\subtitle{Análise de desempenho}
+\author{Lucas C. Machado}
+\affiliation{%
+  \department{Instituto de Informática}
+  \institution{Universidade Federal do Rio Grande do Sul}
+  \city{Porto Alegre}
+  \state{RS}
+  \country{Brasil}}
+\renewcommand{\shortauthors}{Machado}
+
+\begin{abstract}
+Este trabalho investiga como o número de pontos e a quantidade de
+\textit{threads} afetam o tempo de execução de uma simulação de Monte
+Carlo para estimar $\pi$. A implementação em C++ distribui os pontos
+entre as \textit{threads} com OpenMP. Na etapa parcial, combinaram-se
+quatro tamanhos de amostra e quatro configurações de paralelismo, com
+cinco repetições por combinação. As 80 execuções serviram para avaliar
+o erro da estimativa e medir o ganho de desempenho em relação ao mesmo
+programa executado com uma \textit{thread}.
+\end{abstract}
+\keywords{Monte Carlo, OpenMP, análise de desempenho, paralelismo, reprodutibilidade}
+\maketitle
+
+\section{Introdução}
+\label{sec:introducao}
+
+Na estimativa de $\pi$ pelo método de Monte Carlo, cada ponto sorteado
+exige a geração de duas coordenadas e um teste de pertencimento a um
+círculo. Como a classificação de um ponto independe das demais, é
+possível distribuir esse trabalho entre várias \textit{threads}. A criação
+da equipe e a combinação das contagens parciais também consomem tempo.
+O ganho obtido com a paralelização depende, portanto, da quantidade de
+trabalho que cabe a cada \textit{thread}.
+
+Este estudo investiga como o número de pontos $N$ e o número de
+\textit{threads} $p$ afetam o tempo de execução. O objetivo é identificar as cargas para as quais a
+paralelização reduz esse tempo e quantificar o ganho ao aumentar $p$ para
+uma carga fixa. O estudo também acompanha o erro da estimativa em função de $N$.
+
+\section{Funcionamento da aplicação}
+\label{sec:aplicacao}
+
+\subsection{Estimativa de \texorpdfstring{$\pi$}{pi}}
+
+A aplicação sorteia $N$ pontos com distribuição uniforme no quadrado
+$[-1,1]\times[-1,1]$. Para cada par $(x,y)$, o programa verifica se
+$x^2+y^2\leq 1$ e, em caso afirmativo, incrementa um contador. As
+coordenadas são descartadas logo após o teste. Ao fim da simulação,
+$M$ representa o total de pontos dentro do círculo unitário ou sobre
+sua circunferência.
+
+O círculo tem área $\pi$ e o quadrado tem área $4$. A probabilidade de
+um ponto satisfazer o teste é, portanto, $\pi/4$. A frequência observada
+$M/N$ fornece a estimativa
+\begin{equation}
+  \widehat{\pi}=4\,\frac{M}{N}.
+  \label{eq:estimativa}
+\end{equation}
+
+\subsection{Distribuição do trabalho e geração dos pontos}
+\label{sec:gerador}
+
+A implementação em C++ usa a diretiva \texttt{omp for} com
+\texttt{schedule(static)} para distribuir as $N$ iterações entre as
+\textit{threads}. O parâmetro $N$ define a carga total da execução.
+Ao passar de uma para quatro \textit{threads} com $N=10^6$, por
+exemplo, cada uma processa 250\,000 pontos e o total permanece em um
+milhão. A cláusula \texttt{reduction(+:M)} combina as contagens locais
+ao final da região paralela.
+
+Cada \textit{thread} mantém uma instância de \texttt{std::mt19937}.
+A inicialização com \texttt{std::seed\_seq} combina as duas metades de
+32 bits da semente da execução com o identificador da \textit{thread}.
+O gerador alimenta uma distribuição uniforme de números reais em
+$[-1,1)$, da qual se extraem duas coordenadas por iteração.
+
+Variar $p$ altera a quantidade de valores consumidos de cada gerador e
+pode mudar os pontos sorteados, mesmo com a mesma semente. Para reproduzir
+$M$, mantêm-se fixos $N$, a semente, o número efetivo de \textit{threads} e
+o ambiente de execução.
+
+\subsection{Intervalo de medição}
+\label{sec:tempo}
+
+Duas chamadas a \texttt{omp\_get\_wtime()} delimitam a região paralela.
+A diferença entre as leituras fornece o tempo decorrido $T$, em segundos.
+A medição inclui a entrada na região paralela, a consulta ao tamanho
+efetivo da equipe, a inicialização dos geradores, o sorteio e a
+classificação dos pontos, a redução das contagens e a saída da região.
+A leitura dos argumentos e a configuração do número de \textit{threads}
+antecedem a primeira leitura do relógio. O cálculo de $\widehat{\pi}$,
+o cálculo dos erros e a escrita da saída ocorrem após a segunda leitura.
+
+\section{Coleta e validação dos dados}
+\label{sec:coleta}
+
+\subsection{Plano de execução da etapa parcial}
+\label{sec:plano}
+
+Na etapa parcial, o script \texttt{gera\_layout.R} combinou quatro
+valores de $N$ ($10^4$, $10^6$, $10^8$ e $10^9$) com quatro valores de
+$p$ (1, 2, 4 e 8). Cinco repetições por combinação resultaram em
+80 execuções. Com a semente fixa \texttt{20260809}, o script sorteou a
+ordem das execuções e atribuiu uma semente distinta a cada linha do
+plano. A semente fixa permite recriar o plano em R. As sementes
+registradas nas linhas inicializam os geradores da simulação em C++.
+
+O script \texttt{executor.sh} aciona \texttt{registra\_ambiente.sh} para
+registrar o processador, o compilador, a versão do código e a carga do
+sistema em \texttt{ambiente.txt}. Antes das medições, o executor realiza
+um aquecimento com $10^8$ pontos e uma \textit{thread} e descarta o resultado.
+
+Cada linha do arquivo \texttt{input\_experimentos.csv} dá origem a um
+novo processo. O programa recebe $N$, o número de \textit{threads}, o
+identificador da repetição e a semente, nessa ordem. O executor acrescenta
+a ordem de execução à saída do programa e grava as observações no
+arquivo \texttt{output\_resultados.csv}.
+A Tabela~\ref{tab:campos} agrupa os campos de cada linha por finalidade.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Campos de uma observação no arquivo de resultados da etapa parcial.}
+  \label{tab:campos}
+  \small
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    Informação & Campos do arquivo CSV \\
+    \midrule
+    Identificação & \texttt{Ordem}, \texttt{Repeticao}, \texttt{Semente} \\
+    Carga e paralelismo & \texttt{N}, \texttt{Threads}, \texttt{Threads\_Reais} \\
+    Contagem e estimativa & \texttt{M}, \texttt{Pi\_Estimado} \\
+    Erros & \texttt{Erro\_Abs}, \texttt{Erro\_Rel\_Perc} \\
+    Tempo em segundos & \texttt{Tempo\_Execucao} \\
+    \bottomrule
+  \end{tabular}
+  \Description{Onze campos identificam a execução, a carga, a equipe de
+  threads, a contagem de pontos, a estimativa, os erros e o tempo.}
+\end{table}
+
+\subsection{Conferência de uma observação}
+\label{sec:conferencia}
+
+A primeira observação transcrita em \texttt{analise.org} corresponde à
+terceira repetição da configuração com $10^6$ pontos e uma \textit{thread}.
+Após a compilação, o seguinte comando reproduz a simulação a partir da raiz do projeto.
+\begin{verbatim}
+./bin/monte_carlo 1000000 1 3 585766320
+\end{verbatim}
+A contagem registrada foi $M=785\,794$. Pela
+Equação~\eqref{eq:estimativa}, obtém-se $\widehat{\pi}=3{,}143176$.
+O identificador da repetição serve apenas para localizar a observação.
+Alterar somente esse argumento preserva a sequência de pontos. O tempo
+medido pode variar entre execuções da mesma configuração.
+
+A análise em R compara os parâmetros registrados com o plano, verifica
+se o número efetivo de \textit{threads} coincide com o solicitado e
+confere a ausência de sementes repetidas. Para cada observação, verifica
+ainda se $0\leq M\leq N$ e se o valor registrado de $\widehat{\pi}$
+difere de $4M/N$ em menos de $10^{-8}$.
+
+\subsection{Métricas de comparação}
+\label{sec:metricas}
+
+O programa adota $\pi_{\mathrm{ref}}=\arccos(-1)$ como referência
+numérica e calcula o erro absoluto e o erro relativo percentual de
+cada estimativa pelas expressões
+\begin{equation}
+  E_{\mathrm{abs}} = \lvert\widehat{\pi}-\pi_{\mathrm{ref}}\rvert,
+  \qquad
+  E_{\mathrm{rel}}(\%) =
+    100\,\frac{E_{\mathrm{abs}}}{\pi_{\mathrm{ref}}}.
+  \label{eq:erros}
+\end{equation}
+
+Para cada par $(N,p)$, a análise resume os tempos por média, mediana,
+desvio-padrão e coeficiente de variação. Denotando por
+$\overline{T}_{\mathrm{OMP}}(N,p)$ a média dos tempos, a etapa parcial
+calculou o \textit{speedup} e a eficiência paralela por
+\begin{equation}
+  S_{\mathrm{OMP}}(N,p) =
+  \frac{\overline{T}_{\mathrm{OMP}}(N,1)}
+       {\overline{T}_{\mathrm{OMP}}(N,p)},
+  \qquad
+  E_{\mathrm{OMP}}(N,p)=\frac{S_{\mathrm{OMP}}(N,p)}{p}.
+  \label{eq:speedup}
+\end{equation}
+O numerador corresponde à execução do mesmo binário OpenMP com uma
+\textit{thread}. Essa razão mede o ganho ao ampliar a equipe. A
+comparação com uma implementação sequencial compilada sem OpenMP exige
+uma medição própria do tempo sequencial.
+
+\section{Uso de inteligência artificial nesta versão}
+\label{sec:ia}
+
+O autor forneceu ao ChatGPT (OpenAI) o enunciado, as entregas 01 e 02,
+o texto preliminar e os modelos em \LaTeX{}. Em etapas, solicitou uma
+análise do projeto, a descrição do programa e a adaptação dos documentos.
+O agente leu o código e os registros da etapa 02, redigiu as seções
+deste relatório e preparou os slides, incluindo os diagramas e o gráfico
+de \textit{speedup}. Os tempos e os ganhos apresentados nos slides provêm
+da análise da etapa 02.
+
+Para conferir o exemplo da Seção~\ref{sec:conferencia}, o agente reproduziu
+a geração dos pontos em C++ com a semente registrada e obteve os mesmos
+785\,794 acertos. Os primeiros 160 pontos dessa sequência ilustram a
+estimativa nos slides. A revisão humana do texto, das figuras e dos
+valores transcritos permanece pendente nesta versão.
+
+% Ao integrar as referências da versão final, descomente as duas linhas
+% e mantenha o arquivo referencias.bib junto ao relatório.
+% \bibliographystyle{ACM-Reference-Format}
+% \bibliography{referencias}
+%
+% Etapa 03 | Atualizar após validar a coleta definitiva.
+% - Identificar versão do código, opções de compilação, hardware, afinidade
+%   e carga da máquina. Preservar plano, ambiente e CSV da mesma bateria.
+% - Descrever as implementações efetivamente medidas e o intervalo comum.
+%   Caso haja dois binários, identificar a implementação em cada observação.
+% - Registrar níveis dos fatores, repetições e critérios para repetir uma
+%   bateria. Conferir a correspondência um a um entre plano e resultados.
+% - Incorporar resultados, incerteza, modelo, discussão e conclusões
+%   somente após a análise. Manter o caderno de análise executável.
+%
+% Registro para a seção de uso de IA (Projeto.pdf, item 5.3).
+% ChatGPT (OpenAI), em modo de agente, recebeu o enunciado e as entregas
+% 01 e 02. O autor solicitou orientação sobre a ordem de implementação
+% e sugeriu documentar o funcionamento em relatorio.tex. O agente leu os
+% fontes e a análise parcial, executou exemplos locais e redigiu este
+% rascunho. A verificação automática não substitui a revisão do autor.
+% Antes da submissão, registrar a revisão humana efetivamente realizada,
+% os trechos aceitos, alterados ou descartados e os demais usos de IA
+% nas etapas anteriores. Incluir a declaração no relatório e nos slides.
+% Nesta adaptação, ChatGPT recebeu também o texto e os dois modelos
+% LaTeX. Adaptou o artigo e preparou slides Beamer com o tema do INF.
+\end{document}

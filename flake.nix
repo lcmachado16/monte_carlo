@@ -22,6 +22,17 @@
 
       texEnv = pkgs.texliveSmall.withPackages (ps: with ps; [
         scheme-medium
+        # Compilação local do relatório ACM e dos slides do INF.
+        latexmk
+        collection-latexextra
+        collection-publishers
+        collection-pictures
+        collection-langportuguese
+        collection-fontsrecommended
+        libertine
+        inconsolata
+        newtx
+        tex-gyre
         wrapfig
         ulem
         capt-of
@@ -33,11 +44,12 @@
         buildInputs = [
           pkgs.gcc
           pkgs.gnumake
+          pkgs.gnutar
           pkgs.bash
           rEnv
           pkgs.pandoc
           texEnv
-          pkgs.emacs-nox   # criar pdf automaticamente
+          pkgs.emacs-nox   # para os cadernos Org da entrega 02
         ];
 
         shellHook = ''

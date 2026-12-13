@@ -48,4 +48,4 @@ mv "$TMP_CSV" "$OUTPUT_CSV"   # so existe saida final se tudo deu certo
 echo "==================================================="
 echo "Concluido: $FEITAS/$TOTAL execucoes em ${SECONDS}s -> $OUTPUT_CSV"
 echo "Linhas no CSV (esperado $((TOTAL+1))): $(wc -l < "$OUTPUT_CSV")"
-echo "Proximo passo: make relatorio"
+echo "Proximo passo: make analise"

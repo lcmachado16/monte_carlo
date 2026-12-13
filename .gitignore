@@ -81,3 +81,11 @@ desktop.ini
 *.swo
 .vscode/
 .idea/
+
+# Documentos compilados na etapa 03. Os dois PDFs em slides/logos são fontes.
+/relatorio/.build/
+/slides/.build/
+/relatorio/relatorio.pdf
+/slides/slides.pdf
+/relatorio/analise.html
+/lucas_machado_*.tgz

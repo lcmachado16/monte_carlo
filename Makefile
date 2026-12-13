@@ -10,17 +10,19 @@ SCRIPT_SHELL   = scripts/executor.sh
 INPUT_CSV      = dados/input_experimentos.csv
 OUTPUT_CSV     = dados/output_resultados.csv
 
-RMD_FILE    = analise.Rmd
-REPORT_DIR  = relatorio
-REPORT_PDF  = $(REPORT_DIR)/analise.pdf
+RMD_FILE = analise.Rmd
+LATEXMK  ?= latexmk
+LATEXFLAGS = -pdf -file-line-error -halt-on-error -interaction=nonstopmode -outdir=.build
+TAR ?= tar
 
-ENTREGA = 02
+ENTREGA = 03
 AUTOR   = lucas_machado
 TGZ     = $(AUTOR)_$(ENTREGA).tgz
 
-.PHONY: all compile input run rerun relatorio test clean distclean tgz
+.PHONY: all dirs compile input run rerun test analise relatorio slides clean distclean compress tgz
 
-all: relatorio
+# Os documentos são independentes da coleta e do ambiente de R.
+all: relatorio slides
 
 dirs:
 	mkdir -p bin dados figuras
@@ -47,42 +49,40 @@ rerun:
 test: $(TARGET)
 	bash scripts/teste_rapido.sh
 
-relatorio: $(REPORT_PDF)
-$(REPORT_PDF): $(RMD_FILE) $(OUTPUT_CSV)
-	mkdir -p $(REPORT_DIR) figuras
-	$(RSCRIPT) -e "rmarkdown::render('$(RMD_FILE)', output_dir = '$(REPORT_DIR)')"
+# Os alvos são .PHONY porque as duas pastas já existem. O latexmk
+# verifica as dependências e faz as passagens necessárias em cada pasta.
+relatorio: relatorio/relatorio.tex relatorio/acmart.cls
+slides: slides/slides.tex slides/beamerthemeINF.sty slides/logos/inf-logo-fundo-claro.pdf slides/logos/inf-logo-fundo-escuro.pdf
 
+relatorio slides:
+	cd $@ && $(LATEXMK) $(LATEXFLAGS) $@.tex
+	cp $@/.build/$@.pdf $@/$@.pdf
+	@echo "Gerado: $@/$@.pdf"
 
-# destino deve ser entregas/slides.pdf, mas org-beamer nao permite especificar o nome do arquivo de saida. 
-# emacs entregas/slides.org --batch --eval="(org-beamer-export-to-pdf)"
-# Obs: estou mantendo o slides.tex
-.PHONY: slides
-slides:
-	@mkdir -p entregas
-	emacs docs/slides.org --batch --eval="(org-beamer-export-to-pdf)"
-	@mv docs/slides.pdf entregas/slides.pdf
-	@rm -f docs/slides.{aux,log,nav,out,snm,toc,vrb,fls,fdb_latexmk}
-	@echo "→ entregas/slides.pdf"
-	
-# 'clean' NAO apaga dados/ (medicoes sao insubstituiveis); use distclean.
+# O caderno da entrega 02 usa html_document. Só lê uma coleta já realizada.
+analise: $(RMD_FILE)
+	@for arquivo in $(INPUT_CSV) $(OUTPUT_CSV) dados/ambiente.txt; do \
+		test -s "$$arquivo" || { echo "Falta $$arquivo. Restaure a coleta ou execute make run."; exit 1; }; \
+	done
+	mkdir -p relatorio figuras
+	$(RSCRIPT) -e "rmarkdown::render('$(RMD_FILE)', output_dir = 'relatorio')"
+
+# Preserva os fontes, os logotipos, os PDFs históricos e os dados.
 clean:
-	rm -rf bin/ figuras/ $(REPORT_DIR)/ analise_cache/
+	rm -rf bin/ figuras/ analise_cache/ relatorio/.build/ slides/.build/
+	rm -f relatorio/relatorio.pdf slides/slides.pdf relatorio/analise.html
+
+# Como na entrega 02, este alvo apaga as medições.
 distclean: clean
 	rm -rf dados/
 
+PROJECT_FILES = Makefile .gitignore README.md flake.nix flake.lock
+ORIGINAIS = analise.Rmd historico
+INCLUIR = $(PROJECT_FILES) $(ORIGINAIS) src scripts relatorio slides $(wildcard dados/*.csv dados/ambiente.txt figuras/*.png)
 
-
-PROJECT_FILES       = $(wildcard Makefile .gitignore README.md)
-NIX                 = $(wildcard flake.nix flake.lock)
-ORG_FILES           = $(wildcard analise.org docs/slides.org LabBook.org)
-RMD_FILES           = $(wildcard analise.Rmd)
-DIR_PDFS_ENTREGA_02 = $(wildcard pdfs_entrega_02)
-
-INCLUIR = $(NIX) $(ORG_FILES) $(RMD_FILES) $(DIR_PDFS_ENTREGA_02) $(PROJECT_FILES) $(wildcard src scripts)
-
-.PHONY: compress tgz
 compress: tgz
 tgz:
-	tar -czf $(TGZ) --exclude='*.anterior' --exclude='*.tmp' --exclude='*.tgz' --transform 's,^,entrega$(ENTREGA)/,' $(INCLUIR)
+	$(TAR) -czf $(TGZ) --exclude='.build' --exclude='*.anterior' --exclude='*.tmp' \
+		--exclude='*.tgz' --exclude='*~' --exclude='.DS_Store' \
+		--transform 's,^,entrega$(ENTREGA)/,' $(INCLUIR)
 	@echo "Gerado: $(TGZ)"
-	@tar -tzf $(TGZ) | head -40

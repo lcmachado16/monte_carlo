@@ -102,19 +102,20 @@ verificar-dados:
 resumo:
 	@bash scripts/resumo_dados.sh
 
-# Manifesto e commit dos dados num passo; a mensagem e o resumo das sessoes.
+# Manifesto e commit dos dados, so se houver algo novo; a mensagem e o resumo das sessoes.
 versiona-dados: hashes
-	git add dados
-	{ echo "Dados medidos e manifesto SHA-256"; echo; bash scripts/resumo_dados.sh; echo; \
-	  echo "SHA-256 de $(MANIFESTO): $$(sha256sum $(MANIFESTO) | cut -d' ' -f1)"; } | git commit -q -F -
-	@git log -1 --format=%B
+	@git add dados
+	@git diff --cached --quiet -- dados || { { echo "Dados medidos e manifesto SHA-256"; echo; \
+	  bash scripts/resumo_dados.sh; echo; echo "SHA-256 de $(MANIFESTO): $$(sha256sum $(MANIFESTO) | cut -d' ' -f1)"; } \
+	  | git commit -q -F - && git log -1 --format=%B; }
 
 # Tarball de entrega: clone raso do git (so o ultimo commit) mais o que e gerado
 # (PDFs, caderno renderizado e figuras).
 GERADOS = $(wildcard relatorio/relatorio.pdf slides/slides.pdf relatorio/analise.html figuras/*)
 
 tgz compress: tarball
-tarball: verificar-dados
+# Faz tudo: versiona dados novos, gera caderno, relatorio e slides, confere e empacota.
+tarball: versiona-dados all verificar-dados
 	@test -z "$$(git status --porcelain)" || echo "Aviso: ha arquivos nao commitados (ex.: dados); o tarball leva so o ultimo commit."
 	rm -rf .tarball && git clone -q --depth 1 file://$(CURDIR) .tarball/entrega$(ENTREGA)
 	git -C .tarball/entrega$(ENTREGA) remote remove origin

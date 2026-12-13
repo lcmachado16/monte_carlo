@@ -333,7 +333,7 @@ custo <- function(n) 100 * (r1$custo[r1$N == n] - 1)
 Frequência média dos núcleos lida logo antes de cada execução (`Freq_MHz`): o estado da
 máquina naquele instante, não a frequência durante a execução.
 
-```{r frequencia, eval=any(!is.na(res$Freq_MHz))}
+```{r frequencia}
 p6 <- ggplot(filter(res, N == max(N)), aes(Config, Freq_MHz)) +
   geom_boxplot(fill = "#cfe1f7", colour = "#2a78d6", outlier.size = .8) +
   scale_y_continuous(limits = c(0, NA), expand = expansion(mult = c(0, .05))) +
@@ -353,7 +353,7 @@ execução (`perf stat`, `turbostat`) fica como trabalho futuro.
 Execuções seguidas na mesma sessão compartilham o estado da máquina; a variação entre sessões
 mostra quanto um IC calculado só com as execuções de uma sessão subestima a incerteza.
 
-```{r sessoes, eval=length(sessoes) >= 2}
+```{r sessoes}
 ses <- res %>% filter(N == max(N)) %>% group_by(Config, Sessao) %>%
   summarise(media = mean(Tempo_Execucao), n = n(), dp = sd(Tempo_Execucao), .groups = "drop")
 p7 <- ggplot(ses, aes(Config, media, colour = Sessao)) +
@@ -363,6 +363,9 @@ p7 <- ggplot(ses, aes(Config, media, colour = Sessao)) +
   labs(x = "Versão", y = "Tempo médio (s)", colour = "Sessão",
        caption = sprintf("N = %s; um ponto por sessão.", format(max(res$N), big.mark = ".")))
 p7; salva(p7, "sessoes.png")
+```
+
+```{r sessoes-ic, eval=length(sessoes) >= 2}
 ic <- res %>% filter(N == max(N)) %>% group_by(Config) %>%
   summarise(ingenuo = 2 * qt(.975, n() - 1) * sd(Tempo_Execucao) / sqrt(n()), .groups = "drop") %>%
   left_join(ses %>% group_by(Config) %>%

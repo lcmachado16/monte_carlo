@@ -8,8 +8,11 @@ SRC      = src/monte_carlo.cpp
 
 SCRIPT_R_INPUT = scripts/gera_layout.R
 SCRIPT_SHELL   = scripts/executor.sh
-INPUT_CSV      = dados/input_experimentos.csv
-OUTPUT_CSV     = dados/output_resultados.csv
+# Cada sessao (bateria completa do plano) fica em dados/S<k>/: make run SESSAO=2
+SESSAO        ?= 1
+DIR_SESSAO     = dados/S$(SESSAO)
+INPUT_CSV      = $(DIR_SESSAO)/input_experimentos.csv
+OUTPUT_CSV     = $(DIR_SESSAO)/output_resultados.csv
 
 RMD_FILE = analise.Rmd
 LATEXMK  ?= latexmk
@@ -35,8 +38,10 @@ $(SEQ): $(SRC) | dirs
 	$(CXX) $(SRC) -o $(SEQ) -O3
 compile: $(TARGET) $(SEQ)
 
-$(INPUT_CSV): $(SCRIPT_R_INPUT) | dirs
-	$(RSCRIPT) $(SCRIPT_R_INPUT)
+# O plano de uma sessao so e gerado se nao existir: ele tem de continuar igual ao
+# que foi medido, mesmo que o script mude depois.
+$(INPUT_CSV): | $(SCRIPT_R_INPUT) dirs
+	SESSAO=$(SESSAO) $(RSCRIPT) $(SCRIPT_R_INPUT)
 input: $(INPUT_CSV)
 
 # Resultados so sao gerados se NAO existirem (prerequisitos order-only):

@@ -164,94 +164,116 @@ o cálculo dos erros e a escrita da saída ocorrem após a segunda leitura.
 \label{sec:plano}
 
 As execuções não são escolhidas à mão. Antes das medições, o script
-\texttt{scripts/gera\_layout.R} gera o plano de experimentos e o grava em
-\texttt{dados/input\_experimentos.csv}. Cada linha do arquivo corresponde
-a uma execução do programa. O plano da etapa parcial é um fatorial
-completo com os fatores e níveis da Tabela~\ref{tab:fatores}: quatro
-valores de $N$, quatro de $p$ e cinco repetições, o que dá
-$4\times4\times5=80$ execuções.
+\texttt{scripts/gera\_layout.R} gera o plano de experimentos, um arquivo
+CSV em que cada linha corresponde a uma execução do programa. O plano é
+um fatorial completo com os fatores e níveis da Tabela~\ref{tab:fatores}:
+a versão paralela é medida com oito quantidades de \textit{threads}, a
+sequencial só com uma, e cada combinação com cinco valores de $N$ e dez
+repetições, o que dá $(8+1)\times5\times10=450$ execuções.
 
 \begin{table}[htbp]
   \centering
-  \caption{Fatores e níveis do plano da etapa parcial.}
+  \caption{Fatores e níveis do plano de experimentos.}
   \label{tab:fatores}
   \small
   \begin{tabular}{@{}lll@{}}
     \toprule
     Fator & Níveis & Quantidade \\
     \midrule
-    Pontos sorteados, $N$ & $10^4$, $10^6$, $10^8$, $10^9$ & 4 \\
-    \textit{Threads}, $p$ & 1, 2, 4, 8 & 4 \\
-    Repetição & 1 a 5 & 5 \\
+    Versão e \textit{threads} & paralela com $p\in\{1,2,3,4,5,6,8,12\}$; sequencial com $p=1$ & 9 \\
+    Pontos sorteados, $N$ & $10^4$, $10^5$, $10^6$, $10^7$, $10^8$ & 5 \\
+    Repetição & 1 a 10 & 10 \\
     \midrule
-    Execuções & todas as combinações & 80 \\
+    Execuções por sessão & todas as combinações & 450 \\
     \bottomrule
   \end{tabular}
-  \Description{Quatro valores de N, quatro de p e cinco repetições formam 80 execuções.}
+  \Description{Nove combinações de versão e threads, cinco valores de N e dez repetições formam 450 execuções.}
 \end{table}
 
-O script segue cinco passos:
+Os níveis de $p$ vão de 1 a 6, o número de núcleos físicos do processador,
+como previa a proposta, e acrescentam 8 e 12 \textit{threads}, que só
+cabem na máquina com SMT (12 é o número de CPUs lógicas). Em relação à
+etapa parcial, que tinha $N\in\{10^4,10^6,10^8,10^9\}$,
+$p\in\{1,2,4,8\}$ e cinco repetições (80 execuções), o plano ganhou a
+versão sequencial, os valores de $p$ que faltavam, dois valores
+intermediários de $N$ e o dobro de repetições. O $N=10^9$ saiu: com uma
+\textit{thread} ele levava 46~s por execução, e $10^8$ já dá trabalho
+suficiente para medir o ganho do paralelismo.
+
+O plano inteiro é medido em \emph{sessões}, em momentos diferentes.
+Execuções seguidas na mesma hora compartilham o estado da máquina
+(temperatura, frequência, outros processos) e por isso não são réplicas
+independentes; repetir a bateria em outro momento é que mede essa
+variação. A sessão $k$ é gerada com \texttt{SESSAO=}$k$, e seu plano,
+seus resultados e o registro do ambiente ficam na pasta
+\texttt{dados/S}$k$.
+
+O script segue seis passos:
 \begin{enumerate}
-  \item fixa a semente do próprio plano, \texttt{20260809}, com
-    \texttt{set.seed}; com a mesma semente, o script produz sempre o mesmo
-    arquivo;
-  \item gera as 80 combinações de $N$, $p$ e repetição com
-    \texttt{expand.grid};
+  \item fixa a semente do plano em $20260809+k$ com \texttt{set.seed}; a
+    mesma sessão produz sempre o mesmo arquivo, e sessões diferentes têm
+    ordens diferentes;
+  \item gera as 400 combinações da versão paralela e as 50 da sequencial
+    com \texttt{expand.grid} e as junta;
   \item embaralha a ordem das linhas com \texttt{sample}; assim, uma
-    variação lenta da máquina ao longo da coleta (aquecimento, outros
-    processos) se espalha por todas as configurações em vez de se
-    confundir com $N$ ou $p$;
+    variação lenta da máquina ao longo da sessão se espalha por todas as
+    configurações em vez de se confundir com a versão, $N$ ou $p$;
   \item sorteia uma semente por linha com \texttt{sample.int}, sem
-    reposição, entre 1 e $2^{31}-1$; as 80 sementes são distintas, e cada
-    execução tem a sua própria sequência de números aleatórios;
-  \item numera as linhas na ordem embaralhada (coluna \texttt{Ordem}) e
-    grava o CSV, com \texttt{options(scipen = 999)} para que $10^9$ seja
-    escrito por extenso, e não como \texttt{1e+09}, que o programa em C++
-    não leria.
+    reposição, na faixa $[k\cdot10^9,(k+1)\cdot10^9)$; as sementes são
+    distintas dentro da sessão e entre sessões, e cada execução tem a sua
+    própria sequência de números aleatórios;
+  \item numera as linhas na ordem embaralhada (coluna \texttt{Ordem});
+  \item grava o CSV com \texttt{options(scipen = 999)}, para que os
+    números grandes sejam escritos por extenso, e não como
+    \texttt{1e+08}, que o programa em C++ não leria.
 \end{enumerate}
+O plano de uma sessão só é gerado se ainda não existir: depois de medido,
+ele não muda, mesmo que o script mude.
 
 A Tabela~\ref{tab:layout} descreve as colunas do arquivo, e a
 Tabela~\ref{tab:layout-linhas} mostra as cinco primeiras linhas do plano
-gerado. O executor percorre as linhas na ordem do arquivo e chama
+da sessão 1. O executor percorre as linhas na ordem do arquivo, escolhe o
+binário pela versão e chama, por exemplo,
 \texttt{./bin/monte\_carlo N Threads Repeticao Semente}. A repetição só
 identifica a linha: o sorteio depende de $N$, de $p$ e da semente.
 
 \begin{table}[htbp]
   \centering
-  \caption{Colunas do layout de entrada (\texttt{dados/input\_experimentos.csv}).}
+  \caption{Colunas do layout de entrada (\texttt{dados/S}$k$\texttt{/input\_experimentos.csv}).}
   \label{tab:layout}
   \small
   \begin{tabular}{@{}lp{0.68\linewidth}@{}}
     \toprule
     Coluna & Significado \\
     \midrule
-    \texttt{Ordem} & posição da execução na coleta, de 1 a 80, depois do embaralhamento \\
-    \texttt{Repeticao} & número da repetição da combinação ($N$, $p$), de 1 a 5 \\
-    \texttt{Threads} & número de \textit{threads} $p$ pedido ao OpenMP \\
+    \texttt{Ordem} & posição da execução na sessão, de 1 a 450, depois do embaralhamento \\
+    \texttt{Versao} & \texttt{omp} (binário paralelo) ou \texttt{seq} (binário sequencial) \\
+    \texttt{Repeticao} & número da repetição da combinação, de 1 a 10 \\
+    \texttt{Threads} & número de \textit{threads} $p$; sempre 1 na versão sequencial \\
     \texttt{N} & número de pontos sorteados \\
     \texttt{Semente} & semente do gerador nesta execução, distinta em cada linha \\
     \bottomrule
   \end{tabular}
-  \Description{Cinco colunas: ordem, repetição, threads, N e semente.}
+  \Description{Seis colunas: ordem, versão, repetição, threads, N e semente.}
 \end{table}
 
 \begin{table}[htbp]
   \centering
-  \caption{As cinco primeiras linhas do plano gerado.}
+  \caption{As cinco primeiras linhas do plano da sessão 1.}
   \label{tab:layout-linhas}
   \small
-  \begin{tabular}{@{}rrrrr@{}}
+  \begin{tabular}{@{}rlrrrr@{}}
     \toprule
-    \texttt{Ordem} & \texttt{Repeticao} & \texttt{Threads} & \texttt{N} & \texttt{Semente} \\
+    \texttt{Ordem} & \texttt{Versao} & \texttt{Repeticao} & \texttt{Threads} & \texttt{N} & \texttt{Semente} \\
     \midrule
-    1 & 3 & 1 & 1\,000\,000 & 585\,766\,320 \\
-    2 & 1 & 2 & 1\,000\,000\,000 & 1\,734\,127\,484 \\
-    3 & 5 & 8 & 1\,000\,000\,000 & 459\,345\,388 \\
-    4 & 5 & 8 & 1\,000\,000 & 2\,010\,385\,757 \\
-    5 & 3 & 4 & 100\,000\,000 & 1\,910\,219\,150 \\
+    1 & seq & 2 & 1 & 1\,000\,000 & 1\,338\,374\,960 \\
+    2 & omp & 4 & 2 & 10\,000 & 1\,240\,439\,235 \\
+    3 & omp & 1 & 3 & 1\,000\,000 & 1\,338\,597\,289 \\
+    4 & omp & 3 & 4 & 10\,000 & 1\,107\,958\,792 \\
+    5 & omp & 8 & 1 & 10\,000 & 1\,725\,289\,817 \\
     \bottomrule
   \end{tabular}
-  \Description{Cinco linhas do plano, em ordem embaralhada.}
+  \Description{Cinco linhas do plano da sessão 1, em ordem embaralhada.}
 \end{table}
 
 O script \texttt{executor.sh} aciona \texttt{registra\_ambiente.sh} para

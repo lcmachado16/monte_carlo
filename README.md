@@ -34,3 +34,17 @@ Medir na tomada, com o governor em `performance` e a máquina ociosa. `scripts/m
 | `historico/entrega02/` | arquivos Org e PDFs da etapa 2 |
 
 Uso direto: `./bin/monte_carlo <N> <Threads> <Repeticao> <Semente> [pontos.csv]`. A sequencial, `bin/monte_carlo_seq`, só aceita 1 thread.
+
+
+## Execução Fedora
+
+```sh
+    rm -rf /tmp/fedora && git clone -q ~/git/monte_carlo /tmp/fedora && cd /tmp/fedora
+    powerprofilesctl set performance        # e na tomada
+    systemd-inhibit --what=sleep:idle bash -c '
+    for k in 1 2 3; do
+      [ $k -gt 1 ] && sleep 240
+      make run SESSAO=$k
+    done
+    make pontos' 2>&1 | tee ~/medicao_fedora.log
+```

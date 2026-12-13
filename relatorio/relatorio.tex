@@ -1,384 +1,367 @@
-% Análise de Desempenho | Lucas C. Machado
-% Texto da etapa parcial, adaptado de relatorio.tex para o modelo fornecido
-% em acmart-primary/samples/acmsmall.tex (acmart 2.21).
-% Na pasta deste arquivo, execute latexmk -pdf relatorio.tex
-% nonacm mantém a diagramação acmsmall sem dados editoriais fictícios.
 \documentclass[acmsmall,nonacm]{acmart}
 \settopmatter{printacmref=false,printccs=false,printfolios=true}
 \authorsaddresses{}
-% Se a classe não encontrou o conjunto de fontes ACM, preserva os
-% caracteres acentuados e os sublinhados no texto extraído do PDF.
-\IfPackageLoadedTF{libertine}{}{%
-  \usepackage[T1]{fontenc}
-  \usepackage{lmodern}
-}
+\IfPackageLoadedTF{libertine}{}{\usepackage[T1]{fontenc}\usepackage{lmodern}}
 \usepackage{babel}
 \babelprovide[import,main]{brazilian}
 \hypersetup{pdflang={pt-BR}}
+\graphicspath{{../figuras/}}
+% Números calculados pelo caderno (make analise)
+\input{../figuras/numeros.tex}
 
 \begin{document}
 \renewcommand{\keywordsname}{Palavras-chave}
 \renewcommand{\tablename}{Tabela}
 \renewcommand{\figurename}{Figura}
-\title[Monte Carlo com OpenMP]{Estimativa de \texorpdfstring{$\pi$}{pi} por Monte Carlo com OpenMP}
-\subtitle{Análise de desempenho}
+\title{Estimativa de \texorpdfstring{$\pi$}{pi} por Monte Carlo com OpenMP: análise de desempenho}
 \author{Lucas C. Machado}
 \affiliation{%
   \department{Instituto de Informática}
   \institution{Universidade Federal do Rio Grande do Sul}
   \city{Porto Alegre}
-  \state{RS}
   \country{Brasil}}
 \renewcommand{\shortauthors}{Machado}
 
 \begin{abstract}
-Este trabalho investiga como o número de pontos e a quantidade de
-\textit{threads} afetam o tempo de execução de uma simulação de Monte
-Carlo para estimar $\pi$. A implementação em C++ distribui os pontos
-entre as \textit{threads} com OpenMP. Na etapa parcial, combinaram-se
-quatro tamanhos de amostra e quatro configurações de paralelismo, com
-cinco repetições por combinação. As 80 execuções serviram para avaliar
-o erro da estimativa e medir o ganho de desempenho em relação ao mesmo
-programa executado com uma \textit{thread}.
+Medimos o tempo de uma simulação de Monte Carlo que estima $\pi$, em C++,
+nas versões sequencial e paralela (OpenMP), num processador de \nucleos{}
+núcleos e \logicas{} \textit{threads}. Um fatorial completo com cinco
+tamanhos de amostra ($10^4$ a $10^8$ pontos), nove configurações e dez
+repetições foi medido em \nSessoes{} sessões, num total de \nExec{} execuções.
+O erro da estimativa segue a teoria ($\propto N^{-1/2}$) e não depende do
+paralelismo. Paralelizar só compensa a partir de \Ncompensa{} pontos. Com
+$10^8$ pontos, o \textit{speedup} sobre a versão sequencial chega a \Snuc{}
+com \nucleos{} \textit{threads}; com 8 \textit{threads} cai para \Soito{}, por
+desbalanceamento entre núcleos com uma e com duas \textit{threads}, e com
+\logicas{} volta a \Sdoze{}. Um modelo log-log ajustado nos núcleos físicos
+prevê bem as configurações intermediárias, mas não o SMT.
 \end{abstract}
-\keywords{Monte Carlo, OpenMP, análise de desempenho, paralelismo, reprodutibilidade}
+\keywords{Monte Carlo, OpenMP, speedup, SMT, projeto de experimentos}
 \maketitle
 
 \section{Introdução}
-\label{sec:introducao}
 
-Na estimativa de $\pi$ pelo método de Monte Carlo, cada ponto sorteado
-exige a geração de duas coordenadas e um teste de pertencimento a um
-círculo. Como a classificação de um ponto independe das demais, é
-possível distribuir esse trabalho entre várias \textit{threads}. A criação
-da equipe e a combinação das contagens parciais também consomem tempo.
-O ganho obtido com a paralelização depende, portanto, da quantidade de
-trabalho que cabe a cada \textit{thread}.
+O método de Monte Carlo estima uma grandeza a partir de amostras
+aleatórias~\citep{metropolis}. Para $\pi$, sorteiam-se $N$ pontos no
+quadrado $[-1,1]^2$ e contam-se os $M$ que caem no círculo unitário; como a
+razão entre as áreas é $\pi/4$, a estimativa é $\widehat{\pi}=4M/N$, com
+desvio-padrão $\sigma(N)=\sqrt{\pi(4-\pi)/N}$. Cada ponto independe dos
+demais, então o trabalho se divide entre \textit{threads} sem comunicação, a
+não ser a soma final das contagens. O ganho, porém, depende de quanto
+trabalho cabe a cada \textit{thread} diante do custo de criar a equipe, e de
+como as \textit{threads} ocupam os núcleos.
 
-Este estudo investiga como o número de pontos $N$ e o número de
-\textit{threads} $p$ afetam o tempo de execução. O objetivo é identificar as cargas para as quais a
-paralelização reduz esse tempo e quantificar o ganho ao aumentar $p$ para
-uma carga fixa. O estudo também acompanha o erro da estimativa em função de $N$.
+O estudo responde: (i) a partir de que $N$ paralelizar compensa; (ii) quanto
+se ganha até o número de núcleos físicos e além dele, com SMT; (iii) quanto
+custa o próprio OpenMP. A Etapa~2 deixou três hipóteses: (a) a eficiência cai
+além dos núcleos físicos; (b) a frequência cai com mais núcleos ativos;
+(c) o custo fixo domina com $N$ pequeno. A metodologia segue
+\citet{jain}: projeto fatorial, ordem aleatória, réplicas e modelo linear.
 
-\section{Funcionamento da aplicação}
-\label{sec:aplicacao}
-
-\subsection{Estimativa de \texorpdfstring{$\pi$}{pi}}
-
-A aplicação sorteia $N$ pontos com distribuição uniforme no quadrado
-$[-1,1]\times[-1,1]$. Para cada par $(x,y)$, o programa verifica se
-$x^2+y^2\leq 1$ e, em caso afirmativo, incrementa um contador. As
-coordenadas são descartadas logo após o teste. Ao fim da simulação,
-$M$ representa o total de pontos dentro do círculo unitário ou sobre
-sua circunferência.
-
-O círculo tem área $\pi$ e o quadrado tem área $4$. A probabilidade de
-um ponto satisfazer o teste é, portanto, $\pi/4$. A frequência observada
-$M/N$ fornece a estimativa
-\begin{equation}
-  \widehat{\pi}=4\,\frac{M}{N}.
-  \label{eq:estimativa}
-\end{equation}
-
-\subsection{Distribuição do trabalho e geração dos pontos}
-\label{sec:gerador}
-
-A implementação em C++ usa a diretiva \texttt{omp for} com
-\texttt{schedule(static)} para distribuir as $N$ iterações entre as
-\textit{threads}. O parâmetro $N$ define a carga total da execução.
-Ao passar de uma para quatro \textit{threads} com $N=10^6$, por
-exemplo, cada uma processa 250\,000 pontos e o total permanece em um
-milhão. A cláusula \texttt{reduction(+:M)} combina as contagens locais
-ao final da região paralela.
-
-Cada \textit{thread} mantém uma instância de \texttt{std::mt19937}.
-A inicialização com \texttt{std::seed\_seq} combina as duas metades de
-32 bits da semente da execução com o identificador da \textit{thread}.
-O gerador alimenta uma distribuição uniforme de números reais em
-$[-1,1)$, da qual se extraem duas coordenadas por iteração.
-
-Variar $p$ altera a quantidade de valores consumidos de cada gerador e
-pode mudar os pontos sorteados, mesmo com a mesma semente. Para reproduzir
-$M$, mantêm-se fixos $N$, a semente, o número efetivo de \textit{threads} e
-o ambiente de execução.
+\section{Aplicação e ambiente}
 
 \subsection{Versões sequencial e paralela}
-\label{sec:versoes}
+A versão paralela abre uma região \texttt{omp parallel} com
+\texttt{reduction(+:M)} e divide as $N$ iterações com
+\texttt{schedule(static)}: cada \textit{thread} recebe $N/p$ pontos
+consecutivos. Cada uma tem seu \texttt{std::mt19937}~\citep{mt}, semeado com
+\texttt{std::seed\_seq} a partir da semente da execução e do número da
+\textit{thread}. A versão sequencial é o mesmo fonte compilado sem
+\texttt{-fopenmp}: as diretivas são ignoradas e não há região paralela. Como a
+\textit{thread}~0 recebe a mesma semente nas duas versões, ambas sorteiam os
+mesmos pontos, e a diferença de tempo isola o custo do OpenMP. O tempo é
+medido com \texttt{std::chrono::steady\_clock} em volta da simulação, sem a
+leitura dos argumentos e a escrita da saída. Um quinto argumento opcional
+grava os pontos num CSV ($N\leq10^6$), só para visualização.
 
-\begin{sloppypar}
-A proposta previa uma versão sequencial como base de comparação; a etapa
-parcial usou em seu lugar o binário OpenMP com uma \textit{thread}. O
-mesmo fonte, compilado sem \texttt{-fopenmp}, gera agora a versão
-sequencial, \texttt{bin/monte\_carlo\_seq}: as diretivas são ignoradas e
-não há região paralela nem redução. Como a \textit{thread} 0 recebe a
-mesma semente nas duas versões, ambas sorteiam os mesmos pontos (o $M$ é o
-mesmo), e a diferença de tempo mede só o custo do OpenMP.
-\end{sloppypar}
-
-\subsection{Registro dos pontos sorteados}
-\label{sec:pontos}
-
-Um quinto argumento opcional grava cada ponto sorteado num CSV
-(\textit{thread}, índice, $x$, $y$ e se caiu no círculo), com
-$N\leq10^6$. Guardar os pontos custa tempo, então essas execuções só
-servem para visualizar o sorteio, não para medir desempenho;
-\texttt{make pontos} grava os $10^4$ pontos de uma execução com quatro
-\textit{threads}.
-
-\subsection{Intervalo de medição}
-\label{sec:tempo}
-
-Duas leituras do relógio monotônico do C++
-(\texttt{std::chrono::steady\_clock}) delimitam a simulação; a diferença
-entre elas fornece o tempo decorrido $T$, em segundos. A etapa parcial
-usava \texttt{omp\_get\_wtime()}, que só existe com OpenMP; o relógio do
-C++ mede o mesmo intervalo nas duas versões. Na versão paralela, a
-medição inclui a entrada na região paralela, a consulta ao tamanho
-efetivo da equipe, a inicialização dos geradores, o sorteio e a
-classificação dos pontos, a redução das contagens e a saída da região.
-Na sequencial, inclui a inicialização do gerador, o sorteio e a
-classificação.
-A leitura dos argumentos e a configuração do número de \textit{threads}
-antecedem a primeira leitura do relógio. O cálculo de $\widehat{\pi}$,
-o cálculo dos erros e a escrita da saída ocorrem após a segunda leitura.
-
-\section{Coleta e validação dos dados}
-\label{sec:coleta}
-
-\subsection{Plano de experimentos: o layout de entrada}
-\label{sec:plano}
-
-O script \texttt{scripts/gera\_layout.R} gera o plano de experimentos,
-um CSV com uma linha por execução: um fatorial completo com os fatores da
-Tabela~\ref{tab:fatores}, $(8+1)\times5\times10=450$ execuções.
+\subsection{Ambiente}
+A Tabela~\ref{tab:ambiente} vem do \texttt{ambiente.txt} que cada sessão
+grava antes de medir. A afinidade é fixa (\texttt{OMP\_PLACES=cores},
+\texttt{OMP\_PROC\_BIND=close}): uma \textit{thread} por núcleo físico até
+\nucleos{}; acima disso, as excedentes ocupam o segundo contexto SMT dos
+núcleos, a partir do primeiro.
 
 \begin{table}[htbp]
-  \centering
-  \caption{Fatores e níveis do plano de experimentos.}
+  \caption{Ambiente de medição (sessão 1).}
+  \label{tab:ambiente}
+  \small
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    Processador & \cpu{} (\nucleos{} núcleos, \logicas{} \textit{threads}) \\
+    Sistema & \sistema{}, \textit{kernel} \kernel{} \\
+    Compilador & \compilador{}, \texttt{-O3} (\texttt{-fopenmp} na paralela) \\
+    Frequência & \textit{governor} \governor{}, perfil \perfil{}, alimentação: \energia{} \\
+    Análise & R com \texttt{dplyr}, \texttt{ggplot2} e \texttt{rmarkdown}; \texttt{make} e \texttt{git} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Métodos}
+
+\subsection{Projeto experimental}
+O script \texttt{scripts/gera\_layout.R} gera, por sessão, um fatorial
+completo (Tabela~\ref{tab:fatores}) em ordem aleatória, para que uma deriva
+da máquina não se confunda com os fatores, e com uma semente distinta por
+execução. Os níveis de $p$ cobrem os núcleos físicos e dois pontos com SMT
+(8 e 12). O plano é um CSV com uma linha por execução
+(Tabela~\ref{tab:layout}); a coluna \texttt{Repeticao} só identifica a linha,
+porque o sorteio depende de $N$, $p$ e da semente.
+
+\begin{table}[htbp]
+  \caption{Fatores e níveis de uma sessão.}
   \label{tab:fatores}
   \small
   \begin{tabular}{@{}lll@{}}
     \toprule
     Fator & Níveis & Quantidade \\
     \midrule
-    Versão e \textit{threads} & paralela com $p\in\{1,2,3,4,5,6,8,12\}$; sequencial com $p=1$ & 9 \\
-    Pontos sorteados, $N$ & $10^4$, $10^5$, $10^6$, $10^7$, $10^8$ & 5 \\
-    Repetição & 1 a 10 & 10 \\
+    Versão e \textit{threads} & paralela, $p\in\{1,2,3,4,5,6,8,12\}$; sequencial, $p=1$ & 9 \\
+    Pontos, $N$ & $10^4$, $10^5$, $10^6$, $10^7$, $10^8$ & 5 \\
+    Repetições & 1 a 10 & 10 \\
     \midrule
-    Execuções por sessão & todas as combinações & 450 \\
+    Execuções por sessão & & 450 \\
     \bottomrule
   \end{tabular}
-  \Description{Nove combinações de versão e threads, cinco valores de N e dez repetições formam 450 execuções.}
 \end{table}
 
-Os níveis de $p$ vão até os seis núcleos físicos, como previa a proposta,
-mais 8 e 12 \textit{threads}, que usam o SMT. Em relação à etapa parcial
-($N$ até $10^9$, $p\in\{1,2,4,8\}$, cinco repetições, 80 execuções),
-entraram a versão sequencial, os $p$ que faltavam e o dobro de
-repetições; o $N=10^9$ saiu, porque levava 46~s com uma \textit{thread}.
-
-O plano é medido em \emph{sessões}, em momentos diferentes: execuções
-seguidas compartilham o estado da máquina e não são réplicas
-independentes. Na sessão $k$, o script usa a semente $20260809+k$, gera as
-combinações com \texttt{expand.grid}, embaralha a ordem com
-\texttt{sample} (para que uma deriva da máquina não se confunda com os
-fatores) e sorteia sementes distintas com \texttt{sample.int}, sem
-reposição, na faixa $[k\cdot10^9,(k+1)\cdot10^9)$. Plano, resultados e
-ambiente ficam em \texttt{dados/S}$k$, e o plano não é regerado depois
-de medido.
-
-As Tabelas~\ref{tab:layout} e~\ref{tab:layout-linhas} mostram as colunas
-do arquivo e as cinco primeiras linhas da sessão 1. A repetição só
-identifica a linha: o sorteio depende de $N$, de $p$ e da semente.
-
 \begin{table}[htbp]
-  \centering
-  \caption{Colunas do layout de entrada (\texttt{dados/S}$k$\texttt{/input\_experimentos.csv}).}
+  \caption{Colunas do plano (\texttt{dados/S}$k$\texttt{/input\_experimentos.csv}); a saída repete
+  estas colunas e acrescenta $M$, $\widehat{\pi}$, erros, tempo, frequência e \textit{threads} efetivas.}
   \label{tab:layout}
-  \small
-  \begin{tabular}{@{}lp{0.68\linewidth}@{}}
-    \toprule
-    Coluna & Significado \\
-    \midrule
-    \texttt{Ordem} & posição da execução na sessão, de 1 a 450, depois do embaralhamento \\
-    \texttt{Versao} & \texttt{omp} (binário paralelo) ou \texttt{seq} (binário sequencial) \\
-    \texttt{Repeticao} & número da repetição da combinação, de 1 a 10 \\
-    \texttt{Threads} & número de \textit{threads} $p$; sempre 1 na versão sequencial \\
-    \texttt{N} & número de pontos sorteados \\
-    \texttt{Semente} & semente do gerador nesta execução, distinta em cada linha \\
-    \bottomrule
-  \end{tabular}
-  \Description{Seis colunas: ordem, versão, repetição, threads, N e semente.}
-\end{table}
-
-\begin{table}[htbp]
-  \centering
-  \caption{As cinco primeiras linhas do plano da sessão 1.}
-  \label{tab:layout-linhas}
-  \small
-  \begin{tabular}{@{}rlrrrr@{}}
-    \toprule
-    \texttt{Ordem} & \texttt{Versao} & \texttt{Repeticao} & \texttt{Threads} & \texttt{N} & \texttt{Semente} \\
-    \midrule
-    1 & seq & 2 & 1 & 1\,000\,000 & 1\,338\,374\,960 \\
-    2 & omp & 4 & 2 & 10\,000 & 1\,240\,439\,235 \\
-    3 & omp & 1 & 3 & 1\,000\,000 & 1\,338\,597\,289 \\
-    4 & omp & 3 & 4 & 10\,000 & 1\,107\,958\,792 \\
-    5 & omp & 8 & 1 & 10\,000 & 1\,725\,289\,817 \\
-    \bottomrule
-  \end{tabular}
-  \Description{Cinco linhas do plano da sessão 1, em ordem embaralhada.}
-\end{table}
-
-\subsection{Execução e condições de medição}
-\label{sec:execucao}
-
-\begin{sloppypar}
-O \texttt{executor.sh} roda o plano de uma sessão
-(\texttt{make run SESSAO=}$k$). Antes, grava em \texttt{ambiente.txt} o
-processador, o compilador, a política de frequência, o perfil de energia,
-se o notebook está na tomada, a versão do código e a carga do sistema, e
-faz um aquecimento descartado. Cada linha do plano vira um processo do
-binário indicado em \texttt{Versao}; a saída recebe a ordem, a versão e
-a frequência média dos núcleos lida logo antes
-(Tabela~\ref{tab:campos}).
-\end{sloppypar}
-
-\begin{table}[htbp]
-  \centering
-  \caption{Campos de uma observação no arquivo de resultados.}
-  \label{tab:campos}
   \small
   \begin{tabular}{@{}ll@{}}
     \toprule
-    Informação & Campos do arquivo CSV \\
+    Coluna & Significado \\
     \midrule
-    Identificação & \texttt{Ordem}, \texttt{Versao}, \texttt{Repeticao}, \texttt{Semente} \\
-    Carga e paralelismo & \texttt{N}, \texttt{Threads}, \texttt{Threads\_Reais} \\
-    Contagem e estimativa & \texttt{M}, \texttt{Pi\_Estimado} \\
-    Erros & \texttt{Erro\_Abs}, \texttt{Erro\_Rel\_Perc} \\
-    Tempo (s) e frequência (MHz) & \texttt{Tempo\_Execucao}, \texttt{Freq\_MHz} \\
+    \texttt{Ordem} & posição na sessão, depois do embaralhamento \\
+    \texttt{Versao} & \texttt{omp} (paralela) ou \texttt{seq} (sequencial) \\
+    \texttt{Repeticao}, \texttt{Threads}, \texttt{N} & repetição, $p$ e número de pontos \\
+    \texttt{Semente} & semente da execução, única em todas as sessões \\
     \bottomrule
   \end{tabular}
-  \Description{Treze campos identificam a execução, a carga, a equipe de
-  threads, a contagem de pontos, a estimativa, os erros, o tempo e a frequência.}
 \end{table}
 
+\subsection{Execução e controle}
+O \texttt{executor.sh} roda o plano de uma sessão: grava o ambiente, faz um
+aquecimento descartado e executa cada linha como um processo, registrando
+antes a frequência média dos núcleos. As sessões rodaram na tomada, com
+\textit{governor} \texttt{performance} e os demais programas fechados.
+Execuções seguidas compartilham o estado da máquina e não são réplicas
+independentes; por isso o plano foi medido em \nSessoes{} sessões, espaçadas
+no tempo, com ordens e sementes diferentes.
+
+\subsection{Métricas e análise}
+A análise, no caderno \texttt{analise.Rmd}, confere cada execução contra o
+plano e calcula, para cada $(N,p)$,
+\begin{equation}
+  S=\frac{\overline{T}_{\mathrm{seq}}}{\overline{T}_{\mathrm{omp}}(p)},\qquad
+  E=\frac{S}{p},\qquad
+  z=\frac{\widehat{\pi}-\pi}{\sigma(N)},
+\end{equation}
+com intervalos de 95\% pelo método delta. O custo do OpenMP é
+$\overline{T}_{\mathrm{omp}}(1)/\overline{T}_{\mathrm{seq}}$. Para $N\geq10^6$
+ajusta-se $\log T=\beta_0+\beta_N\log N+\beta_p\log p$ com
+$p\in\{1,2,4,6\}$ e valida-se a predição em $p\in\{3,5\}$ (interpolação) e
+$p\in\{8,12\}$ (SMT).
+
+\section{Resultados}
+
+\subsection{Validação e precisão}
+As \nExec{} execuções batem com o plano (versão, $N$, $p$, semente), com
+\textit{threads} efetivas iguais às pedidas e sementes únicas. O erro
+padronizado $z$ tem média \zMedia{} e desvio-padrão \zDP{}, como esperado de
+uma normal padrão (Figura~\ref{fig:precisao}, direita), e a inclinação de
+$\log|\widehat{\pi}-\pi|$ contra $\log N$ é \inclinacao{}, contra $-0{,}5$ na
+teoria. A precisão não depende de $p$: paralelizar só reduz o tempo para
+atingir um dado $N$. Cada casa decimal custa 100 vezes mais pontos. Como as
+sementes são todas distintas, as execuções se somam numa estimativa só: os
+$\Ntotal\times10^{\NtotalExp}$ pontos dão $\widehat{\pi}=$~\piComb{}, com
+$\sigma=\sigmaComb\times10^{-6}$.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.49\linewidth]{erro_vs_N.png}\hfill
+  \includegraphics[width=0.49\linewidth]{hist_z.png}
+  \caption{Esquerda: erro absoluto por execução e a curva esperada
+  $\sigma\sqrt{2/\pi}$ (eixos logarítmicos, pois o erro varia quatro ordens de
+  grandeza). Direita: histograma de $z$ e a densidade normal padrão.}
+  \label{fig:precisao}
+  \Description{O erro cai com a raiz de N, como previsto; o histograma de z acompanha a normal padrão.}
+\end{figure}
+
+\subsection{Tempo e speedup}
+A Figura~\ref{fig:tempo} mostra o tempo por configuração e a
+Figura~\ref{fig:speedup}, o \textit{speedup}. Com $N=10^4$, todas as
+configurações paralelas são mais lentas que a sequencial: criar e sincronizar
+a equipe custa mais que todo o trabalho. O \textit{speedup}, com o IC inteiro
+acima de 1, só aparece a partir de \Ncompensa{} pontos. Com $10^8$ pontos
+(Tabela~\ref{tab:speedup}), a eficiência vai de \Eum\% com uma \textit{thread}
+a \Enuc\% com \nucleos{}. O teto abaixo de 100\% vem do custo do OpenMP: a
+paralela com uma \textit{thread} é \custoOmp\% mais lenta que a sequencial, e
+essa razão se mantém de $10^6$ a $10^8$ pontos.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{tempo_vs_threads.png}
+  \caption{Tempo por execução (pontos) e média por $p$ (linha), por $N$; tracejado: média da versão sequencial.}
+  \label{fig:tempo}
+  \Description{Para N pequeno o tempo cresce com p; para N grande cai até 6 threads, sobe em 8 e volta a cair em 12.}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{speedup.png}
+  \caption{\textit{Speedup} sobre a versão sequencial, com IC de 95\%. Pontilhado: ideal $S=p$; tracejado: núcleos físicos.}
+  \label{fig:speedup}
+  \Description{O speedup fica abaixo de 1 para dez mil pontos e se aproxima do ideal até seis threads para N grande.}
+\end{figure}
+
+\begin{table}[htbp]
+  \caption{Tempo médio, \textit{speedup} e eficiência com $N=10^8$, somando as sessões.}
+  \label{tab:speedup}
+  \small
+  \input{../figuras/tab_speedup.tex}
+\end{table}
+
+\subsection{Além dos núcleos físicos}
+Com 8 \textit{threads} o \textit{speedup} cai para \Soito{}, abaixo dos \Snuc{}
+com \nucleos{}. Com a afinidade usada, dois núcleos recebem duas
+\textit{threads} e quatro recebem uma; como \texttt{schedule(static)} dá a
+mesma quantidade de pontos a todas, as quatro \textit{threads} que dividem
+núcleo levam quase o dobro do tempo e atrasam o fim da região paralela. Com
+\logicas{} \textit{threads} todos os núcleos ficam com duas, a carga volta a
+se equilibrar e $S=$~\Sdoze{}: o SMT acrescenta só \ganhoSMT\% sobre
+\nucleos{} \textit{threads}, pois as duas \textit{threads} de um núcleo
+disputam as mesmas unidades de execução~\citep{smt}.
+
+\subsection{Frequência e sessões}
+A frequência lida antes de cada execução (Figura~\ref{fig:freq}, esquerda)
+não mostra tendência com $p$: mediana de \freqSeq{}~MHz na sequencial e
+\freqMax{}~MHz com \logicas{} \textit{threads}. Ela registra a máquina entre
+um processo e outro, não sob carga, e não basta para testar a hipótese (b).
+\ifdefined\razaoIC
+Entre sessões (Figura~\ref{fig:freq}, direita), as médias variam mais do que
+as execuções de uma sessão sugerem: o IC sobre as médias das sessões é, em
+mediana, \razaoIC{} vezes mais largo que o IC que trata todas as execuções
+como independentes.
+\fi
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.49\linewidth]{frequencia.png}\hfill
+  \includegraphics[width=0.49\linewidth]{sessoes.png}
+  \caption{Com $N=10^8$. Esquerda: frequência média dos núcleos antes de cada execução. Direita: tempo médio de cada sessão.}
+  \label{fig:freq}
+  \Description{A frequência não varia de forma sistemática com o número de threads; as médias das sessões diferem entre si.}
+\end{figure}
+
+\subsection{Modelo}
+O ajuste em $p\in\{1,2,4,6\}$ dá $\beta_N=$~\bN{} e $\beta_p=$~\bp{}
+($R^2=$~\rDois{}): tempo proporcional a $N$ e quase inversamente proporcional
+a $p$. Nas configurações que o ajuste não viu, o erro médio absoluto da
+predição é de \erroFis\% em 3 e 5 \textit{threads} (\cobFis\% das execuções
+dentro do intervalo de predição de 95\%) e de \erroSMT\% em 8 e 12
+(\cobSMT\%; Figura~\ref{fig:modelo}). O modelo vale no regime de núcleos
+físicos e não extrapola para o SMT.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{modelo.png}
+  \caption{Erro da predição do modelo por execução (pontos) e médio (losangos), por $p$ e $N$.}
+  \label{fig:modelo}
+  \Description{O erro é pequeno nos valores de p usados no ajuste e em 3 e 5 threads, e grande em 8 e 12.}
+\end{figure}
+
+\section{Discussão}
+A hipótese (c) se confirma: abaixo de \Ncompensa{} pontos o custo fixo da
+região paralela domina. A (a) também, com um efeito que não estava previsto:
+a perda além dos núcleos físicos não é gradual, e 8 \textit{threads} rendem
+menos que 6 por desbalanceamento de carga, não por falta de núcleos. A (b)
+fica em aberto, porque a frequência foi lida fora da execução.
+
+\paragraph{Limitações.} Uma única máquina e um único gerador. A frequência não
+foi medida sob carga. O custo de \custoOmp\% do OpenMP com uma
+\textit{thread} foi medido, mas não explicado: por ser proporcional a $N$,
+aponta para o código gerado para o laço dentro da região paralela, o que
+exigiria inspecionar o \textit{assembly} ou usar contadores de
+\textit{hardware}. O modelo trata as execuções de uma sessão como
+independentes.
+
+\paragraph{Dificuldades.} As sementes da Etapa~2 repetiam fluxos entre
+repetições, os dados brutos daquela etapa não foram ao pacote, a versão
+sequencial prometida na Etapa~1 não existia e a medição havia sido feita com a
+máquina carregada. A Etapa~3 corrigiu cada ponto: semente única por execução,
+dados versionados, versão sequencial do mesmo fonte e sessões com condições
+controladas.
+
+\section{Conclusões e recomendações}
+\begin{itemize}
+  \item Abaixo de \Ncompensa{} pontos, use a versão sequencial.
+  \item Para $N$ grande, use uma \textit{thread} por núcleo físico
+  (\nucleos{} aqui): $S=$~\Snuc{} com $10^8$ pontos.
+  \item Evite um número de \textit{threads} entre os núcleos físicos e as
+  \textit{threads} lógicas; se usar SMT, ocupe todos os núcleos por igual. A
+  alternativa é uma divisão dinâmica (\texttt{schedule(dynamic)} ou
+  \texttt{guided}), não avaliada aqui.
+  \item O próximo ganho está no custo de \custoOmp\% do OpenMP com uma
+  \textit{thread}, que limita a eficiência em todas as configurações.
+\end{itemize}
+
+\section{Reprodutibilidade}
+Código, scripts, dados brutos de cada sessão e este texto estão no repositório
+\texttt{git}. \texttt{make run SESSAO=}$k$ (ou
+\texttt{scripts/mede\_sessoes.sh}) mede; \texttt{make analise} gera o caderno,
+as figuras e os números citados aqui, que o \LaTeX{} lê de
+\texttt{figuras/numeros.tex}; \texttt{make relatorio slides} gera os PDFs; e
+\texttt{make tarball} empacota a entrega.
+
+\section{Uso de inteligência artificial}
 \begin{sloppypar}
-A afinidade é fixa (\texttt{OMP\_PLACES=cores},
-\texttt{OMP\_PROC\_BIND=close}): uma \textit{thread} por núcleo físico,
-e com 8 ou 12 as excedentes usam o SMT. Sem isso, o sistema pode mover
-\textit{threads} entre núcleos ou juntar duas num núcleo com $p\leq6$.
-Como a etapa parcial mediu com a máquina carregada (carga 4,28) e em
-\texttt{powersave}, cada sessão roda na tomada, em modo de desempenho,
-com os outros programas fechados.
+\begin{enumerate}
+  \item \emph{Agente:} Claude (Anthropic), modelos Sonnet~5.5 na Etapa~2 e
+  Opus~5.5 na Etapa~3, pelo aplicativo Claude, com execução de comandos num
+  ambiente isolado, sem acesso à máquina de medição.
+  \item \emph{Condições:} passo a passo. Cada mudança veio como um
+  \textit{commit} separado, aplicado pelo autor só depois de revisado.
+  \item \emph{Dados fornecidos:} enunciado, entregas das Etapas~1 e~2
+  (código, cadernos e PDFs), modelos \LaTeX{} da ACM e do INF e o caderno
+  renderizado com uma sessão de teste.
+  \item \emph{Metodologia:} o autor definia o próximo passo; o agente propunha
+  o \textit{commit} e o testava com $N$ reduzido; o autor revisava a diferença,
+  aplicava e rodava na sua máquina. Foram rejeitados, entre outros, uma
+  primeira versão completa da Etapa~3 (refeita em \textit{commits} pequenos),
+  os arquivos Org, um teste automático julgado desnecessário e eixos em escala
+  logarítmica onde não eram necessários.
+  \item \emph{Verificação:} as verificações do caderno (plano contra
+  resultados, $z\sim\mathcal{N}(0,1)$, histogramas da saída), a conferência de
+  que as versões sequencial e paralela com uma \textit{thread} dão o mesmo $M$,
+  e a revisão pelo autor de cada \textit{commit}, dos gráficos e da
+  interpretação.
+  \item \emph{Produzido com auxílio da IA:} as mudanças de código da Etapa~3
+  (registro dos pontos, versão sequencial, plano por sessões, executor,
+  \textit{tarball}), as seções de análise do caderno, o modelo e os rascunhos
+  deste relatório e dos slides, revisados pelo autor. As medições foram feitas
+  pelo autor.
+\end{enumerate}
 \end{sloppypar}
 
-\subsection{Conferência de uma observação}
-\label{sec:conferencia}
+\begin{thebibliography}{5}
+\bibitem[Jain(1991)]{jain}
+Raj Jain. 1991. \emph{The Art of Computer Systems Performance Analysis}. Wiley.
 
-A primeira observação transcrita em \texttt{analise.org} corresponde à
-terceira repetição da configuração com $10^6$ pontos e uma \textit{thread}.
-Após a compilação, o seguinte comando reproduz a simulação a partir da raiz do projeto.
-\begin{verbatim}
-./bin/monte_carlo 1000000 1 3 585766320
-\end{verbatim}
-A contagem registrada foi $M=785\,794$. Pela
-Equação~\eqref{eq:estimativa}, obtém-se $\widehat{\pi}=3{,}143176$.
-O identificador da repetição serve apenas para localizar a observação.
-Alterar somente esse argumento preserva a sequência de pontos. O tempo
-medido pode variar entre execuções da mesma configuração.
+\bibitem[Matsumoto e Nishimura(1998)]{mt}
+Makoto Matsumoto e Takuji Nishimura. 1998. Mersenne Twister: a 623-dimensionally
+equidistributed uniform pseudo-random number generator. \emph{ACM Transactions on
+Modeling and Computer Simulation} 8, 1, 3--30.
 
-A análise em R compara os parâmetros registrados com o plano, verifica
-se o número efetivo de \textit{threads} coincide com o solicitado e
-confere a ausência de sementes repetidas. Para cada observação, verifica
-ainda se $0\leq M\leq N$ e se o valor registrado de $\widehat{\pi}$
-difere de $4M/N$ em menos de $10^{-8}$.
+\bibitem[Metropolis e Ulam(1949)]{metropolis}
+Nicholas Metropolis e Stanisław Ulam. 1949. The Monte Carlo Method. \emph{Journal of
+the American Statistical Association} 44, 247, 335--341.
 
-\subsection{Métricas de comparação}
-\label{sec:metricas}
+\bibitem[Tullsen et~al.(1995)]{smt}
+Dean M. Tullsen, Susan J. Eggers e Henry M. Levy. 1995. Simultaneous Multithreading:
+Maximizing On-Chip Parallelism. In \emph{Proceedings of the 22nd Annual International
+Symposium on Computer Architecture (ISCA)}. 392--403.
+\end{thebibliography}
 
-O programa adota $\pi_{\mathrm{ref}}=\arccos(-1)$ como referência
-numérica e calcula o erro absoluto e o erro relativo percentual de
-cada estimativa pelas expressões
-\begin{equation}
-  E_{\mathrm{abs}} = \lvert\widehat{\pi}-\pi_{\mathrm{ref}}\rvert,
-  \qquad
-  E_{\mathrm{rel}}(\%) =
-    100\,\frac{E_{\mathrm{abs}}}{\pi_{\mathrm{ref}}}.
-  \label{eq:erros}
-\end{equation}
-
-Para cada par $(N,p)$, a análise resume os tempos por média, mediana,
-desvio-padrão e coeficiente de variação. A proposta definiu o
-\textit{speedup} e a eficiência sobre o tempo da versão sequencial,
-\begin{equation}
-  S(N,p) = \frac{\overline{T}_{\mathrm{seq}}(N)}{\overline{T}_{\mathrm{OMP}}(N,p)},
-  \qquad
-  E(N,p) = \frac{S(N,p)}{p},
-  \label{eq:speedup-seq}
-\end{equation}
-em que $\overline{T}_{\mathrm{seq}}(N)$ é a média dos tempos da versão
-sequencial e $\overline{T}_{\mathrm{OMP}}(N,p)$ a da versão paralela com
-$p$ \textit{threads}. Sem a versão sequencial, a etapa parcial
-calculou, em seu lugar,
-\begin{equation}
-  S_{\mathrm{OMP}}(N,p) =
-  \frac{\overline{T}_{\mathrm{OMP}}(N,1)}
-       {\overline{T}_{\mathrm{OMP}}(N,p)},
-  \qquad
-  E_{\mathrm{OMP}}(N,p)=\frac{S_{\mathrm{OMP}}(N,p)}{p}.
-  \label{eq:speedup}
-\end{equation}
-O numerador corresponde à execução do mesmo binário OpenMP com uma
-\textit{thread}. Essa razão mede o ganho ao ampliar a equipe, mas não
-inclui o custo do OpenMP em si. Com a versão sequencial
-(Seção~\ref{sec:versoes}), a Equação~\eqref{eq:speedup-seq} passa a
-ser calculada diretamente, e a razão
-$\overline{T}_{\mathrm{OMP}}(N,1)/\overline{T}_{\mathrm{seq}}(N)$ mede
-esse custo.
-
-\section{Uso de inteligência artificial nesta versão}
-\label{sec:ia}
-
-O autor forneceu ao ChatGPT (OpenAI) o enunciado, as entregas 01 e 02,
-o texto preliminar e os modelos em \LaTeX{}. Em etapas, solicitou uma
-análise do projeto, a descrição do programa e a adaptação dos documentos.
-O agente leu o código e os registros da etapa 02, redigiu as seções
-deste relatório e preparou os slides, incluindo os diagramas e o gráfico
-de \textit{speedup}. Os tempos e os ganhos apresentados nos slides provêm
-da análise da etapa 02.
-
-Para conferir o exemplo da Seção~\ref{sec:conferencia}, o agente reproduziu
-a geração dos pontos em C++ com a semente registrada e obteve os mesmos
-785\,794 acertos. Os primeiros 160 pontos dessa sequência ilustram a
-estimativa nos slides. A revisão humana do texto, das figuras e dos
-valores transcritos permanece pendente nesta versão.
-
-% Ao integrar as referências da versão final, descomente as duas linhas
-% e mantenha o arquivo referencias.bib junto ao relatório.
-% \bibliographystyle{ACM-Reference-Format}
-% \bibliography{referencias}
-%
-% Etapa 03 | Atualizar após validar a coleta definitiva.
-% - Identificar versão do código, opções de compilação, hardware, afinidade
-%   e carga da máquina. Preservar plano, ambiente e CSV da mesma bateria.
-% - Descrever as implementações efetivamente medidas e o intervalo comum.
-%   Caso haja dois binários, identificar a implementação em cada observação.
-% - Registrar níveis dos fatores, repetições e critérios para repetir uma
-%   bateria. Conferir a correspondência um a um entre plano e resultados.
-% - Incorporar resultados, incerteza, modelo, discussão e conclusões
-%   somente após a análise. Manter o caderno de análise executável.
-%
-% Registro para a seção de uso de IA (Projeto.pdf, item 5.3).
-% ChatGPT (OpenAI), em modo de agente, recebeu o enunciado e as entregas
-% 01 e 02. O autor solicitou orientação sobre a ordem de implementação
-% e sugeriu documentar o funcionamento em relatorio.tex. O agente leu os
-% fontes e a análise parcial, executou exemplos locais e redigiu este
-% rascunho. A verificação automática não substitui a revisão do autor.
-% Antes da submissão, registrar a revisão humana efetivamente realizada,
-% os trechos aceitos, alterados ou descartados e os demais usos de IA
-% nas etapas anteriores. Incluir a declaração no relatório e nos slides.
-% Nesta adaptação, ChatGPT recebeu também o texto e os dois modelos
-% LaTeX. Adaptou o artigo e preparou slides Beamer com o tema do INF.
 \end{document}

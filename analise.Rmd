@@ -212,6 +212,10 @@ O z padronizado tem média `r round(mean(res$z), 2)` e desvio-padrão `r round(s
 **Conclusão parcial:** a paralelização não altera a precisão; ela só reduz o tempo para atingir
 um mesmo N.
 
+Como as sementes são todas distintas, as execuções podem ser somadas numa estimativa só:
+`r format(sum(res$N), big.mark = ".")` pontos dão π̂ = `r format(round(4 * sum(res$M) / sum(res$N), 6), nsmall = 6)`,
+com σ = `r signif(sqrt(pi * (4 - pi) / sum(res$N)), 2)`.
+
 ## 6. Desempenho
 
 ### 6.1 Tempo de execução
@@ -454,7 +458,7 @@ os gráficos e revisou a interpretação. Detalhes no relatório, seção de uso
 
 ```{r exporta}
 br <- function(x, d = 2) formatC(unname(x), format = "f", digits = d, decimal.mark = ",")
-tex <- function(x) gsub("([_%&#$])", "\\\\\\1", x)
+tex <- function(x) gsub("~", "\\\\textasciitilde{}", gsub("([_%&#$])", "\\\\\\1", x))
 nmax <- max(res$N); s_max <- filter(sp, N == nmax)
 num <- c(
   nExec = nrow(res), nSessoes = length(sessoes), nucleos = nuc, logicas = logicas,
@@ -467,6 +471,11 @@ num <- c(
   inclinacao = br(coef(m_err)[2], 3), zMedia = br(mean(res$z)), zDP = br(sd(res$z)),
   Smax = br(max(s_max$S)), pSmax = s_max$Threads[which.max(s_max$S)],
   Snuc = br(s_max$S[s_max$Threads == nuc]), Enuc = br(100 * s_max$E[s_max$Threads == nuc], 0),
+  Soito = br(s_max$S[s_max$Threads == 8]), Sdoze = br(s_max$S[s_max$Threads == logicas]),
+  Eum = br(100 * s_max$E[s_max$Threads == 1], 0), Tseq = br(base$m0[base$N == nmax], 2),
+  piComb = br(4 * sum(res$M) / sum(res$N), 6), sigmaComb = br(1e6 * sqrt(pi * (4 - pi) / sum(res$N)), 0),
+  Ntotal = gsub(",", "{,}", formatC(sum(res$N) / 10^floor(log10(sum(res$N))), format = "f", digits = 1, decimal.mark = ",")),
+  NtotalExp = floor(log10(sum(res$N))),
   Smenor = br(sp$S[sp$N == min(sp$N) & sp$Threads == logicas]),
   custoOmp = br(100 * (r1$custo[r1$N == nmax] - 1), 1),
   ganhoSMT = br(100 * (1 / smt$smt[smt$N == nmax] - 1), 1),

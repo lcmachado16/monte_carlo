@@ -54,8 +54,11 @@ $(PONTOS_CSV): | $(TARGET)
 	./$(TARGET) 10000 4 1 2026 $(PONTOS_CSV) > /dev/null
 pontos: $(PONTOS_CSV)
 
-relatorio: relatorio/relatorio.tex relatorio/acmart.cls
-slides: slides/slides.tex slides/beamerthemeINF.sty slides/logos/inf-logo-fundo-claro.pdf slides/logos/inf-logo-fundo-escuro.pdf
+# Relatorio e slides leem figuras e numeros gerados pelo caderno.
+figuras/numeros.tex: $(RMD_FILE) $(wildcard dados/S*/output_resultados.csv)
+	$(MAKE) analise
+relatorio: relatorio/relatorio.tex relatorio/acmart.cls figuras/numeros.tex
+slides: figuras/numeros.tex slides/slides.tex slides/beamerthemeINF.sty slides/logos/inf-logo-fundo-claro.pdf slides/logos/inf-logo-fundo-escuro.pdf
 
 relatorio slides:
 	cd $@ && $(LATEXMK) $(LATEXFLAGS) $@.tex

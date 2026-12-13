@@ -2,49 +2,57 @@
 
 PERF - 2026
 
-Estimativa de $\pi$ por Monte Carlo: sorteia $N$ pontos $(x,y)$ em $[-1, 1] \times [-1, 1]$ e conta os $M$ que satisfazem $x^2 + y^2 \leq 1$; a estimativa é $\hat{\pi} = 4M/N$. O mesmo fonte gera a versão paralela (OpenMP) e a sequencial.
+Estimativa de $\pi$ por Monte Carlo: sorteia $N$ pontos $(x,y)$ em $[-1, 1] \times [-1, 1]$ e conta os $M$ que satisfazem $x^2 + y^2 \leq 1$; a estimativa é $\hat{\pi} = 4M/N$. O mesmo fonte gera a versão paralela (OpenMP) e a sequencial. O trabalho mede como o tempo varia com $N$ e com o número de threads.
+
+## Fluxo de trabalho
+
+1. **Plano.** `scripts/gera_layout.R` gera o plano de uma sessão: fatorial completo (versão e threads × $N$ × 10 repetições, 450 execuções) em ordem aleatória, com uma semente por execução.
+2. **Medição.** `scripts/executor.sh` registra o ambiente (`ambiente.txt`), faz um aquecimento e roda cada linha do plano como um processo, gravando os resultados.
+3. **Sessões.** O plano é medido em três sessões espaçadas no tempo (`scripts/mede_sessoes.sh`), porque execuções seguidas não são réplicas independentes.
+4. **Versionamento.** Os dados entram no git junto com `dados/SHA256SUMS`, um hash SHA-256 por arquivo de dados e do código de coleta.
+5. **Análise.** `analise.Rmd` valida cada execução contra o plano e gera o caderno (`relatorio/analise.html`), as figuras e `figuras/numeros.tex`. O relatório e os slides leem os números desse arquivo; nenhum é digitado à mão.
+6. **Entrega.** `make tarball` cria `lucas_machado_03.tgz`.
 
 ## Como reproduzir
 
-Pré-requisito: [Nix](https://nixos.org/) com flakes habilitados.
+Pré-requisito: [Nix](https://nixos.org/) com flakes (`nix develop`). Sem Nix: g++ com OpenMP, R (`dplyr`, `tidyr`, `readr`, `ggplot2`, `scales`, `rmarkdown`), pandoc e TeX Live com `acmart` e `beamer`.
 
 ```bash
-nix develop            # gcc, make, R, pandoc, LaTeX
-make run SESSAO=1      # compila, gera o plano e mede (450 execuções) em dados/S1/
-make pontos            # pontos de uma execução pequena, para os gráficos
-make analise           # relatorio/analise.html e figuras/
-make relatorio slides
-make tarball          # lucas_machado_03.tgz para a entrega
+make compile                # bin/monte_carlo (OpenMP) e bin/monte_carlo_seq (sequencial)
+scripts/mede_sessoes.sh     # as três sessões, 40 min entre elas, um commit por sessão
+make                        # caderno, figuras, relatório e slides
+make tarball                # versiona dados novos, gera tudo, confere os hashes e empacota
 ```
 
-Medir na tomada, com o governor em `performance` e a máquina ociosa. `scripts/mede_sessoes.sh` mede as três sessões, espaçadas em 40 min, e commita cada uma.
-`make resumo` mostra o que foi medido em cada sessão (sistema, início, intervalo, plano e código; mesmo plano e mesmo código são comparáveis). `make versiona-dados` grava `dados/SHA256SUMS` (um hash SHA-256 por arquivo de dados e do código de coleta) e commita; `make verificar-dados` confere. `make rerun SESSAO=k` refaz uma sessão (guarda a anterior como `.anterior`). `make clean` não apaga `dados/`; `make distclean` apaga.
+Medir na tomada, com o governor em `performance` e a máquina ociosa. Uma sessão isolada: `make run SESSAO=k`.
+
+## Sessões e máquinas
+
+- `dados/S<k>/` é a sessão $k$ da máquina principal. O $k$ identifica o plano: a sessão $k$ usa a semente `20260809 + k`, então tem sempre a mesma ordem e as mesmas sementes, em qualquer máquina.
+- Refazer uma sessão: `make rerun SESSAO=k` (a anterior fica como `.anterior`). Mais sessões: $k = 4, 5, \ldots$
+- `dados/fedora/S<k>/` guarda o mesmo plano medido numa segunda máquina (apêndice B do caderno e do relatório). Como as sementes coincidem, as execuções se comparam uma a uma.
+- `make resumo` mostra, para cada sessão, o sistema, o início, os minutos desde a sessão anterior e dois *hashes*: do plano e do código medido. Mesmo plano e mesmo código: sessões comparáveis.
+- `make verificar-dados` confere os dados contra `dados/SHA256SUMS`.
+
+Na segunda máquina, as sessões foram medidas num clone, com 4 min de intervalo, e copiadas para `dados/fedora/`:
+
+```bash
+git clone -q ~/git/monte_carlo /tmp/fedora && cd /tmp/fedora
+for k in 1 2 3; do [ $k -gt 1 ] && sleep 240; make run SESSAO=$k; done; make pontos
+```
 
 ## Estrutura
 
 | Caminho | Conteúdo |
 |---|---|
 | `src/monte_carlo.cpp` | objeto computacional (C++ / OpenMP) |
-| `scripts/gera_layout.R` | projeto experimental (DOE) |
-| `scripts/executor.sh` | executa o plano de uma sessão |
-| `scripts/registra_ambiente.sh` | registra hardware e software na medição |
+| `scripts/` | plano, execução, registro do ambiente, sessões e resumo |
 | `dados/S<k>/` | plano, resultados e ambiente de cada sessão |
+| `dados/fedora/S<k>/` | as mesmas sessões na segunda máquina |
+| `dados/SHA256SUMS` | *hashes* dos dados e do código de coleta |
 | `analise.Rmd` | análise literal |
+| `figuras/` | gerada por `make`: figuras, números e tabelas |
 | `relatorio/`, `slides/` | relatório (ACM) e apresentação |
 | `historico/entrega02/` | arquivos Org e PDFs da etapa 2 |
 
-Uso direto: `./bin/monte_carlo <N> <Threads> <Repeticao> <Semente> [pontos.csv]`. A sequencial, `bin/monte_carlo_seq`, só aceita 1 thread.
-
-
-## Execução Fedora
-
-```sh
-    rm -rf /tmp/fedora && git clone -q ~/git/monte_carlo /tmp/fedora && cd /tmp/fedora
-    powerprofilesctl set performance        # e na tomada
-    systemd-inhibit --what=sleep:idle bash -c '
-    for k in 1 2 3; do
-      [ $k -gt 1 ] && sleep 240
-      make run SESSAO=$k
-    done
-    make pontos' 2>&1 | tee ~/medicao_fedora.log
-```
+Uso direto: `./bin/monte_carlo <N> <Threads> <Repeticao> <Semente> [pontos.csv]`. A sequencial, `bin/monte_carlo_seq`, só aceita 1 thread. `make clean` não apaga `dados/`; `make distclean` apaga.

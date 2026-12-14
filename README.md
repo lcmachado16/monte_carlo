@@ -12,11 +12,20 @@ Trabalho final de Análise de Desempenho (CMP223), etapa 3. O objetivo é medir 
 
 Os três estão no *tarball* de entrega (`lucas_machado_03.tgz`). No repositório `git` eles não são versionados: `make` os gera a partir dos dados.
 
-## Perguntas
+## Diretórios
 
-1. A partir de que $N$ paralelizar compensa?
-2. Quanto se ganha até os núcleos físicos e além deles, com SMT?
-3. Quanto custa o próprio OpenMP?
+| Caminho | Conteúdo |
+|---|---|
+| `src/monte_carlo.cpp` | programa medido; sem `-fopenmp`, o mesmo fonte gera a versão sequencial |
+| `scripts/` | plano (`gera_layout.R`), medição (`executor.sh`, `registra_ambiente.sh`), sessões (`mede_sessoes.sh`) e resumo (`resumo_dados.sh`) |
+| `dados/debian/S<k>/` | sessão $k$ na máquina principal: plano, resultados, `ambiente.txt` e `lscpu.txt` |
+| `dados/fedora/S<k>/` | as mesmas sessões na segunda máquina |
+| `dados/pontos.csv` | pontos de uma execução pequena, para os gráficos |
+| `dados/SHA256SUMS` | *hashes* dos dados e do código de coleta |
+| `analise.Rmd` | análise em R Markdown |
+| `docs/relatorio/`, `docs/slides/` | fontes LaTeX do relatório (`acmart`) e dos slides (tema do INF) |
+| `docs/figuras/`, `docs/analise.html` | gerados por `make` |
+| `Makefile`, `flake.nix` | comandos do projeto e ambiente Nix |
 
 ## Fluxo do projeto
 
@@ -38,21 +47,6 @@ Os três estão no *tarball* de entrega (`lucas_machado_03.tgz`). No repositóri
 - **Incerteza explícita.** Toda média vem com IC de 95% ou desvio-padrão; o *speedup* tem IC pelo método delta.
 - **Modelo validado fora do ajuste.** $\log T = \beta_0 + \beta_N \log N + \beta_p \log p$ é ajustado com $p \in \{1, 2, 4, 6\}$ e testado em $p \in \{3, 5\}$ (interpolação) e $p \in \{8, 12\}$ (SMT).
 - **Segunda máquina.** O mesmo plano, com as mesmas sementes, foi medido em outra máquina (Fedora), e os ambientes se comparam execução a execução.
-
-## Diretórios
-
-| Caminho | Conteúdo |
-|---|---|
-| `src/monte_carlo.cpp` | programa medido; sem `-fopenmp`, o mesmo fonte gera a versão sequencial |
-| `scripts/` | plano (`gera_layout.R`), medição (`executor.sh`, `registra_ambiente.sh`), sessões (`mede_sessoes.sh`) e resumo (`resumo_dados.sh`) |
-| `dados/debian/S<k>/` | sessão $k$ na máquina principal: plano, resultados, `ambiente.txt` e `lscpu.txt` |
-| `dados/fedora/S<k>/` | as mesmas sessões na segunda máquina |
-| `dados/pontos.csv` | pontos de uma execução pequena, para os gráficos |
-| `dados/SHA256SUMS` | *hashes* dos dados e do código de coleta |
-| `analise.Rmd` | análise em R Markdown |
-| `docs/relatorio/`, `docs/slides/` | fontes LaTeX do relatório (`acmart`) e dos slides (tema do INF) |
-| `docs/figuras/`, `docs/analise.html` | gerados por `make` |
-| `Makefile`, `flake.nix` | comandos do projeto e ambiente Nix |
 
 ## Boas práticas adotadas
 
@@ -102,3 +96,9 @@ cp -r /tmp/fedora/dados/fedora ~/git/monte_carlo/dados/
 ### Uso direto
 
 `./bin/monte_carlo <N> <Threads> <Repeticao> <Semente> [pontos.csv]`. A sequencial, `bin/monte_carlo_seq`, só aceita 1 *thread*. `make clean` não apaga `dados/`; `make distclean` apaga.
+
+## Perguntas do estudo
+
+1. A partir de que $N$ paralelizar compensa?
+2. Quanto se ganha até os núcleos físicos e além deles, com SMT?
+3. Quanto custa o próprio OpenMP?

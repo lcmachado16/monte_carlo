@@ -590,6 +590,7 @@ num <- c(
   Snuc = br(s_max$S[s_max$Threads == nuc]), Enuc = br(100 * s_max$E[s_max$Threads == nuc], 0),
   SnucIC = icS(nuc), SoitoIC = icS(8), SdozeIC = icS(logicas),
   EnucIC = with(s_max[s_max$Threads == nuc, ], sprintf("[%s; %s]", br(100 * inf / nuc, 0), br(100 * sup / nuc, 0))),
+  ElogIC = with(s_max[s_max$Threads == logicas, ], sprintf("[%s; %s]", br(100 * inf / logicas, 0), br(100 * sup / logicas, 0))),
   EumIC = with(s_max[s_max$Threads == 1, ], sprintf("[%s; %s]", br(100 * inf, 0), br(100 * sup, 0))),
   custoOmpIC = with(r1[r1$N == nmax, ], sprintf("[%s; %s]", sinal(100 * (c_inf - 1)), sinal(100 * (c_sup - 1)))),
   ganhoSMTIC = with(smt[smt$N == nmax, ], sprintf("[%s; %s]", br(100 * (1 / s_sup - 1), 1), br(100 * (1 / s_inf - 1), 1))),

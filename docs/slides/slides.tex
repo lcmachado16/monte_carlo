@@ -3,6 +3,7 @@
 \babelprovide[import,main]{brazilian}
 \usetheme[semsecoes]{INF}
 \usepackage{booktabs}
+\usepackage{array}
 \graphicspath{{../figuras/}}
 % Números calculados pelo caderno (make analise)
 \input{../figuras/numeros.tex}
@@ -269,7 +270,38 @@
 
 \encerramento
 
-% Quadro reserva
+% Quadros reserva
+\newcommand{\confirma}{\textcolor[RGB]{0,140,60}{\checkmark}}
+\newcommand{\refuta}{\textcolor{InfVermelho}{$\boldsymbol{\times}$}}
+\newcommand{\naotestada}{\textcolor{InfCinza}{\textbf{?}}}
+\ifdefined\razaoIC
+  \newcommand{\linhaSessao}{\confirma & a sessão muda o tempo & IC entre sessões \razaoIC{}$\times$ mais largo \\}
+\else
+  \newcommand{\linhaSessao}{}
+\fi
+\ifdefined\nPares
+  \newcommand{\linhaAmbiente}{\confirma & o ambiente muda o custo do OpenMP & 1 \textit{thread}: \custoOmpA{}\,\% \custoOmpIC{} (\ambA{}), \custoOmpB{}\,\% \custoOmpBIC{} (\ambB{}) \\}
+\else
+  \newcommand{\linhaAmbiente}{}
+\fi
+\begin{frame}{Hipóteses: o que os dados mostraram}{\confirma{} confirmada \quad \refuta{} refutada \quad \naotestada{} não testada}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabular}{@{}c>{\raggedright\arraybackslash}p{0.37\linewidth}>{\raggedright\arraybackslash}p{0.54\linewidth}@{}}
+    \toprule
+    & Afirmação & Evidência \\
+    \midrule
+    \confirma & (a) a eficiência cai além dos núcleos físicos & $N=10^8$: $E=$ \Enuc{}\,\% \EnucIC{} com \nucleos{}, \Elog{}\,\% \ElogIC{} com \logicas{} \\
+    \naotestada & (b) a frequência cai com mais núcleos ativos & frequência lida entre execuções, não sob carga \\
+    \confirma & (c) o custo fixo domina com $N$ pequeno & a sequencial vence abaixo de \Ncompensa{} pontos \\
+    \midrule
+    \refuta & a semente enviesa $\widehat{\pi}$ & $z$ médio \zMedia{} (DP \zDP{}) \\
+    \linhaSessao
+    \linhaAmbiente
+    \bottomrule
+  \end{tabular}
+\end{frame}
+
 \begin{frame}{Comparação de sementes}{Um ponto por execução; cada execução tem a sua semente}
   \centering
   \includegraphics[height=0.55\textheight]{sementes.png}\\

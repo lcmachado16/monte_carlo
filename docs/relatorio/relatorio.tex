@@ -344,11 +344,15 @@ mesmas sementes, deu o mesmo $M$ em \mIguais{} das \nPares{} execuções
 \begin{sloppypar}
 \begin{enumerate}
   \item \emph{Agentes:} Claude (Anthropic) e ChatGPT (OpenAI).
-  \item \emph{Condições:} passo a passo, sem acesso à máquina de medição.
+  \item \emph{Condições:} sem acesso às máquinas de medição.
   \item \emph{Dados fornecidos:} enunciado, entregas anteriores, modelos
   \LaTeX{} e resultados da análise.
-  \item \emph{Metodologia:} o agente propunha cada mudança; o autor revisava,
-  testava e decidia se entrava, com ou sem edição.
+  \item \emph{Metodologia:} o projeto seguiu o fluxo da disciplina: plano
+  fatorial gerado em R, coleta por \textit{scripts} em sessões espaçadas,
+  análise em R Markdown e texto em \LaTeX{} com os números lidos do caderno,
+  tudo versionado em \texttt{git}. A IA foi usada como ferramenta de
+  programação e de redação ao longo desse fluxo; cada mudança entrou como um
+  \textit{commit}, testado com os dados antes do seguinte.
   \item \emph{Verificação:} verificações automáticas do caderno e revisão do
   código, dos gráficos e do texto pelo autor.
   \item \emph{Produzido com auxílio da IA:} partes do código de coleta e de

@@ -31,7 +31,7 @@ repetições foi medido em \nSessoes{} sessões, num total de \nExec{} execuçõ
 O erro da estimativa segue a teoria ($\propto N^{-1/2}$) e não depende do
 paralelismo. Paralelizar só compensa a partir de \Ncompensa{} pontos. Com
 $10^8$ pontos, o \textit{speedup} sobre a versão sequencial chega a \Snuc{}
-com \nucleos{} \textit{threads}; com 8 \textit{threads} cai para \Soito{}, por
+com \nucleos{} \textit{threads}; com 8 \textit{threads} cai para \Soito{}, provavelmente por
 desbalanceamento entre núcleos com uma e com duas \textit{threads}, e com
 \logicas{} chega a \Sdoze{}. Um modelo log-log ajustado nos núcleos físicos
 prevê bem as configurações intermediárias, mas não o SMT.
@@ -229,7 +229,8 @@ OpenMP não tem custo por ponto mensurável.
 
 \subsection{Além dos núcleos físicos}
 Com 8 \textit{threads} o \textit{speedup} cai para \Soito{}, abaixo dos \Snuc{}
-com \nucleos{}. Com a afinidade usada, dois núcleos recebem duas
+com \nucleos{}. Hipótese, pois o tempo por \textit{thread} não foi medido: com a
+afinidade usada, dois núcleos recebem duas
 \textit{threads} e quatro recebem uma; como \texttt{schedule(static)} dá a
 mesma quantidade de pontos a todas, as quatro \textit{threads} que dividem
 núcleo levam mais tempo que as que têm um núcleo só e atrasam o fim da região paralela. Com
@@ -281,21 +282,23 @@ físicos e não extrapola para o SMT.
 A hipótese (c) se confirma: abaixo de \Ncompensa{} pontos o custo fixo da
 região paralela domina. A (a) também, com um efeito que não estava previsto:
 a perda além dos núcleos físicos não é gradual, e 8 \textit{threads} rendem
-menos que 6 por desbalanceamento de carga, não por falta de núcleos. A (b)
+menos que 6, provavelmente por desbalanceamento de carga. A (b)
 fica em aberto, porque a frequência foi lida fora da execução.
 \ifdefined\nPares
 A comparação entre as duas máquinas (Apêndice~\ref{sec:ambientes}) mostra que
-o ambiente de compilação pesa tanto quanto o número de \textit{threads}: no
-\ambB{} (\compB), a versão sequencial leva \razaoSeq{} do tempo do \ambA{}
-(\compA), mas o OpenMP com uma \textit{thread} custa \custoOmpB\% e o SMT
-rende só \ganhoSMTB\%, contra \custoOmpA\% e \ganhoSMTA\% no \ambA.
+o ambiente pesa tanto quanto o número de \textit{threads}: no \ambB{}, a
+sequencial leva \razaoSeq{} do tempo do \ambA{}, mas o OpenMP com uma
+\textit{thread} custa \custoOmpB\% e o SMT rende \ganhoSMTB\%, contra
+\custoOmpA\% e \ganhoSMTA\% no \ambA.
 \fi
 
 \paragraph{Limitações.} Um único gerador. A frequência não foi medida sob
 carga. Entre as duas máquinas mudam juntos o \textit{kernel}, o compilador e o
 próprio equipamento, então a diferença entre elas não se atribui a um fator só;
 isolar o compilador exigiria compilar as duas versões na mesma máquina. O modelo
-trata as execuções de uma sessão como independentes.
+e os IC do \textit{speedup} tratam as execuções de uma sessão como
+independentes\ifdefined\razaoIC{}; pelas médias das sessões, os IC seriam cerca
+de \razaoIC{} vezes mais largos\fi.
 
 \paragraph{Dificuldades.} As sementes da Etapa~2 repetiam fluxos entre
 repetições, os dados brutos daquela etapa não foram ao pacote, a versão
@@ -313,12 +316,13 @@ controladas.
   \textit{threads} lógicas (8 rendem menos que 6). A alternativa é uma divisão
   dinâmica (\texttt{schedule(dynamic)} ou \texttt{guided}), não avaliada aqui.
 \ifdefined\nPares
-  \item Meça no ambiente de uso: o compilador mudou o tempo da sequencial, o
-  custo do OpenMP e o ganho do SMT mais do que muitas escolhas de \textit{threads}.
+  \item Meça no ambiente de uso: entre as duas máquinas mudaram o tempo da
+  sequencial, o custo do OpenMP e o ganho do SMT.
 \fi
 \end{itemize}
 
 \section{Reprodutibilidade}
+\begin{sloppypar}
 Código, scripts, dados brutos de cada sessão e este texto estão no repositório
 \texttt{git}. \texttt{make run SESSAO=}$k$ (ou
 \texttt{scripts/mede\_sessoes.sh}) mede; \texttt{make analise} gera o caderno,
@@ -334,12 +338,16 @@ mesmas sementes, deu o mesmo $M$ em \mIguais{} das \nPares{} execuções
 (Apêndice~\ref{sec:ambientes}).
 \fi
 
+\end{sloppypar}
+
 \section{Uso de inteligência artificial}
 \begin{sloppypar}
 \begin{enumerate}
   \item \emph{Agente:} Claude (Anthropic), modelos Sonnet~5.5 na Etapa~2 e
   Opus~5.5 na Etapa~3, pelo aplicativo Claude, com execução de comandos num
-  ambiente isolado, sem acesso à máquina de medição.
+  ambiente isolado, sem acesso à máquina de medição. Um rascunho inicial de
+  relatório e slides feito com o ChatGPT (OpenAI) serviu de ponto de partida e
+  foi substituído.
   \item \emph{Condições:} passo a passo. Cada mudança veio como um
   \textit{commit} separado, aplicado pelo autor só depois de revisado.
   \item \emph{Dados fornecidos:} enunciado, entregas das Etapas~1 e~2
@@ -391,7 +399,7 @@ O plano das sessões foi medido também numa segunda máquina com a mesma
 configuração, com \ambB{} no lugar de \ambA{}. Máquina, \textit{kernel} e
 compilador mudam juntos, então uma diferença de tempo não se atribui só ao
 sistema operacional. O $M$ foi idêntico em \mIguais{} das \nPares{} execuções
-pareadas: o resultado não depende do compilador. Com $N=10^8$, a razão mediana
+pareadas: o resultado não depende do ambiente. Com $N=10^8$, a razão mediana
 entre os tempos (\ambB/\ambA) é \razaoAmb{}, e o \textit{speedup} com
 \nucleos{}, 8 e \logicas{} \textit{threads} é \SnucB{}, \SoitoB{} e \SdozeB{}
 (Figura~\ref{fig:ambientes}). No \ambB{} (\compB), a sequencial leva

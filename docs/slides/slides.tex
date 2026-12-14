@@ -92,7 +92,7 @@
     \midrule
     Versão e $p$ & sequencial; paralela com $p\in\{1,2,3,4,5,6,8,12\}$ \\
     $N$ & $10^4$, $10^5$, $10^6$, $10^7$, $10^8$ \\
-    Réplicas & 10 por sessão $\times$ \nSessoes{} sessões $=$ \nExec{} execuções \\
+    Execuções & $9 \times 5 \times 10 = 450$ por sessão; $\times$ \nSessoes{} sessões $=$ \nExec{} \\
     \bottomrule
   \end{tabular}
   \vspace{0.8em}
@@ -141,7 +141,7 @@
   \end{itemize}
 \end{frame}
 
-\begin{frame}{Por que 8 \textit{threads} rendem menos que \nucleos}
+\begin{frame}{Por que 8 \textit{threads} rendem menos que \nucleos{} (hipótese)}
   \begin{columns}[c, onlytextwidth]
     \column{0.56\textwidth}
       \centering
@@ -175,7 +175,7 @@
       \end{itemize}
   \end{columns}
   \vspace{0.3em}
-  \centering\scriptsize Barras: tempo de cada núcleo com $N=10^8$, medido em unidades de $T_6$ (razões dos tempos médios)
+  \centering\scriptsize Esquema com $N=10^8$, em unidades de $T_6$: só o fim (tracejado) é medido
 \end{frame}
 
 \begin{frame}{Frequência e sessões}
@@ -204,7 +204,7 @@
 \end{frame}
 
 \ifdefined\nPares
-\begin{frame}{Duas máquinas iguais, dois compiladores}{Mesmo plano e mesmas sementes: \ambA{} (\compA) e \ambB{} (\compB)}
+\begin{frame}{Duas máquinas, dois ambientes}{Mesmo plano e mesmas sementes: \ambA{} (\compA) e \ambB{} (\compB)}
   \begin{columns}[c, onlytextwidth]
     \column{0.58\textwidth}
       \includegraphics[width=\linewidth]{ambientes.png}
@@ -218,7 +218,7 @@
       \end{itemize}
   \end{columns}
   \vspace{0.3em}
-  \centering\scriptsize Máquina, \textit{kernel} e compilador mudam juntos
+  \centering\scriptsize Sistema, \textit{kernel} e compilador mudam juntos
 \end{frame}
 \fi
 
@@ -228,10 +228,10 @@
 \begin{frame}{Conclusões e recomendações}
   \begin{itemize}
     \item (c) confirmada: abaixo de \Ncompensa{} pontos, use a versão sequencial
-    \item (a) confirmada, com um efeito não previsto: 8 \textit{threads} perdem para 6 por \textbf{desbalanceamento}
+    \item (a) confirmada, com um efeito não previsto: 8 \textit{threads} perdem para 6 (provável \textbf{desbalanceamento})
     \item (b) em aberto: frequência precisa ser medida durante a execução
     \item Para $N$ grande: todos os núcleos por igual, \logicas{} \textit{threads} ($S=$~\Sdoze)
-    \ifdefined\nPares\item O compilador pesa tanto quanto as \textit{threads}: meça no ambiente de uso\fi
+    \ifdefined\nPares\item O ambiente pesa tanto quanto as \textit{threads}: meça no ambiente de uso\fi
   \end{itemize}
 \end{frame}
 
@@ -249,7 +249,7 @@
       \begin{itemize}\small
         \item Validar a saída antes de medir o tempo
         \item Repetições seguidas não são réplicas
-        \item O custo do OpenMP e o ganho do SMT dependem do compilador
+        \item O custo do OpenMP e o ganho do SMT dependem do ambiente
         \item Afinidade e divisão estática interagem
       \end{itemize}
   \end{columns}
@@ -258,7 +258,7 @@
 \begin{frame}{Uso de IA (enunciado, item 5.3)}
   \footnotesize
   \begin{description}
-    \item[Agente] Claude (Anthropic): Sonnet 5.5 na Etapa 2, Opus 5.5 na Etapa 3
+    \item[Agentes] Claude (Anthropic): Sonnet 5.5 na Etapa 2, Opus 5.5 na Etapa 3; ChatGPT (OpenAI): rascunho inicial, substituído
     \item[Condições] passo a passo, sem acesso à máquina de medição
     \item[Dados] enunciado, entregas anteriores, modelos \LaTeX, caderno de teste
     \item[Fluxo] cada mudança é um \textit{commit}: o agente propõe e testa, o autor revisa e aplica; rejeitados, p.ex., uma versão completa da Etapa 3, os arquivos Org e eixos log

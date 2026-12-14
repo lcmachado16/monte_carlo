@@ -25,6 +25,7 @@ make tarball                # versiona dados novos, gera tudo, confere os hashes
 ```
 
 Medir na tomada, com o governor em `performance` e a máquina ociosa. Uma sessão isolada: `make run SESSAO=k`.
+Os dados medidos já estão no repositório, e `make run` não refaz uma sessão existente: para medir de novo, use um clone e apague antes `dados/S*` e `dados/fedora`.
 
 ## Sessões e máquinas
 
@@ -37,7 +38,7 @@ Medir na tomada, com o governor em `performance` e a máquina ociosa. Uma sessã
 Na segunda máquina, as sessões foram medidas num clone, com 4 min de intervalo, e copiadas para `dados/fedora/`:
 
 ```bash
-git clone -q ~/git/monte_carlo /tmp/fedora && cd /tmp/fedora
+git clone -q ~/git/monte_carlo /tmp/fedora && cd /tmp/fedora && rm -rf dados/S* dados/fedora
 for k in 1 2 3; do [ $k -gt 1 ] && sleep 240; make run SESSAO=$k; done; make pontos
 ```
 

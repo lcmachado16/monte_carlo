@@ -317,9 +317,9 @@ custo <- function(n) 100 * (r1$custo[r1$N == n] - 1)
 - *Até os núcleos físicos.* Para N = `r format(nmax, big.mark = ".")`, a eficiência vai de
   `r f2(E_(nmax, 1))` (1 thread) a `r f2(E_(nmax, nuc))` (`r nuc` threads): o laço escala quase
   linearmente. A paralela com 1 thread difere da sequencial em `r f2(custo(nmax), 1)`%: aqui o OpenMP
-  não tem custo por ponto mensurável (no apêndice B, com outro compilador, tem).
+  não tem custo por ponto mensurável (no apêndice B, no outro ambiente, tem).
 - *Além dos núcleos físicos (hipótese a): confirmada, com um efeito não previsto.* Com 8 threads o
-  speedup cai para `r f2(S_(nmax, 8))`, abaixo dos `r f2(S_(nmax, nuc))` com `r nuc`. Com
+  speedup cai para `r f2(S_(nmax, 8))`, abaixo dos `r f2(S_(nmax, nuc))` com `r nuc`. Hipótese (o tempo por thread não foi medido): com
   `OMP_PLACES=cores`, dois núcleos recebem duas threads cada; como `schedule(static)` dá a mesma
   quantidade de pontos a todas, essas quatro threads levam mais tempo que as que têm um núcleo só e atrasam o fim da
   região paralela. Com `r logicas` threads todos os núcleos ficam com duas, a carga volta a se equilibrar
@@ -448,12 +448,12 @@ núcleos físicos e não extrapola para o SMT, coerente com o desbalanceamento d
 
 - Uma única máquina e um único gerador (`mt19937`).
 - A frequência é lida antes de cada execução, não durante.
-- O modelo trata as execuções de uma sessão como independentes; a §6.4 mostra quanto isso estreita os intervalos.
+- O modelo e os IC do speedup tratam as execuções de uma sessão como independentes; a §6.4 mostra quanto isso estreita os intervalos.
 
 ## 10. Uso de ferramentas de IA (requisito 5.3)
 
 Claude (Anthropic): Sonnet 5.5 na Etapa 2 e Opus 5.5 na Etapa 3, passo a passo, sem acesso à máquina
-de medição. Cada mudança veio como um commit revisado e aplicado pelo autor, que rodou as medições, conferiu
+de medição. Um rascunho inicial de relatório e slides feito com o ChatGPT (OpenAI) foi substituído. Cada mudança veio como um commit revisado e aplicado pelo autor, que rodou as medições, conferiu
 os gráficos e revisou a interpretação. Detalhes no relatório, seção de uso de IA.
 
 ## Apêndice A: comparação de sementes
@@ -542,12 +542,13 @@ p9 <- ggplot(ambs, aes(Threads, S, colour = Ambiente, fill = Ambiente)) + marca 
 p9; salva(p9, "ambientes.png")
 ```
 
-`r if (tem_outro) paste0("O M foi idêntico em ", sum(pares$M == pares$M.2), " das ", nrow(pares), " execuções pareadas. Com N = ", format(max(cmp$N), big.mark = "."), ", a razão mediana entre os tempos (", n2, "/", n1, ") é ", round(median(cmp$r[cmp$N == max(cmp$N)]), 2), ". No ", n2, " (", compB, "), a sequencial leva ", round(tseqB / tseqA, 2), " do tempo do ", n1, " (", compA, "), mas a paralela não acompanha: com 1 thread, o OpenMP custa ", round(custoB), "% lá e ", round(custoA), "% aqui. O SMT rende ", round(ganhoA), "% no ", n1, " e ", round(ganhoB), "% no ", n2, ". Uma explicação compatível com os dados, não testada aqui: com o código mais otimizado, sobram menos unidades de execução ociosas para a segunda thread de cada núcleo.") else ""`
+`r if (tem_outro) paste0("O M foi idêntico em ", sum(pares$M == pares$M.2), " das ", nrow(pares), " execuções pareadas. Com N = ", format(max(cmp$N), big.mark = "."), ", a razão mediana entre os tempos (", n2, "/", n1, ") é ", round(median(cmp$r[cmp$N == max(cmp$N)]), 2), ". No ", n2, " (", compB, "), a sequencial leva ", round(tseqB / tseqA, 2), " do tempo do ", n1, " (", compA, "), mas a paralela não acompanha: com 1 thread, o OpenMP custa ", round(custoB, 1), "% lá e ", round(custoA, 1), "% aqui. O SMT rende ", round(ganhoA, 1), "% no ", n1, " e ", round(ganhoB, 1), "% no ", n2, ". Uma explicação compatível com os dados, não testada aqui: com o código mais otimizado, sobram menos unidades de execução ociosas para a segunda thread de cada núcleo.") else ""`
 
 ## Números e tabelas para o relatório e os slides
 
 ```{r exporta}
 br <- function(x, d = 2) formatC(unname(x), format = "f", digits = d, decimal.mark = ",")
+sinal <- function(x) paste0(ifelse(x > 0, "+", ""), br(x, 1))
 tex <- function(x) gsub("~", "\\\\textasciitilde{}", gsub("([_%&#$])", "\\\\\\1", x))
 nmax <- max(res$N); s_max <- filter(sp, N == nmax)
 num <- c(
@@ -573,7 +574,7 @@ num <- c(
   Ntotal = gsub(",", "{,}", formatC(sum(res$N) / 10^floor(log10(sum(res$N))), format = "f", digits = 1, decimal.mark = ",")),
   NtotalExp = floor(log10(sum(res$N))),
   Smenor = br(sp$S[sp$N == min(sp$N) & sp$Threads == logicas]),
-  custoOmp = br(100 * (r1$custo[r1$N == nmax] - 1), 1),
+  custoOmp = sinal(100 * (r1$custo[r1$N == nmax] - 1)),
   ganhoSMT = br(100 * (1 / smt$smt[smt$N == nmax] - 1), 1),
   freqSeq = br(median(res$Freq_MHz[res$N == nmax & res$Versao == "seq"]), 0),
   freqMax = br(median(res$Freq_MHz[res$N == nmax & res$Threads == logicas]), 0),
@@ -591,7 +592,7 @@ if (tem_outro) {
         "razaoSeq", "custoOmpA", "custoOmpB", "ganhoSMTA", "ganhoSMTB", "compA", "compB")] <- c(
     nrow(pares), sum(pares$M == pares$M.2), tex(n1), tex(n2), br(median(cmp$r[cmp$N == max(cmp$N)])),
     br(s2$S[s2$Threads == nuc]), br(s2$S[s2$Threads == 8]), br(s2$S[s2$Threads == logicas]),
-    br(tseqB / tseqA), br(custoA, 0), br(custoB, 0), br(ganhoA, 0), br(ganhoB, 0), compA, compB)
+    br(tseqB / tseqA), sinal(custoA), sinal(custoB), br(ganhoA, 1), br(ganhoB, 1), compA, compB)
 }
 writeLines(knitr::kable(sem %>% transmute(N = format(N, big.mark = "."), n,
                                           media = sprintf("%s $\\pm$ %s", br(media, 5), br(ic, 5)),

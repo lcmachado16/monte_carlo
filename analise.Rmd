@@ -633,9 +633,9 @@ p_alt; salva(p_alt, "modelos.png")
 curto <- c("Linear, só $N$", "Linear, $N$ e $p$", "Log, só $N$", "Log, $N$ e $p$")
 tab_tex <- tab_alt %>% mutate(erro = sub(" ± ", "$\\pm$", erro, fixed = TRUE)) %>%
   pivot_wider(names_from = Grupo, values_from = erro) %>% mutate(Modelo = curto[match(Modelo, names(alt))])
-writeLines(c("\\begin{tabular}{@{}lrrr@{}}", "\\toprule",
-             "Modelo & 3 e 5 & 8 e 12 & $T<0$ \\\\", "\\midrule",
-             with(tab_tex, paste0(Modelo, " & ", `3 e 5`, " & ", `8 e 12`, " & ", negativas, " \\\\")),
+writeLines(c("\\begin{tabular}{@{}lrrrr@{}}", "\\toprule",
+             "Modelo & $R^2$ (ajuste) & $p$ = 3 e 5 & $p$ = 8 e 12 & Previsões $T<0$ \\\\", "\\midrule",
+             with(tab_tex, paste0(Modelo, " & ", R2, " & ", `3 e 5`, " & ", `8 e 12`, " & ", negativas, " \\\\")),
              "\\bottomrule", "\\end{tabular}"), "docs/figuras/tab_modelos.tex")
 ```
 

@@ -302,17 +302,23 @@
   \end{tabular}
 \end{frame}
 
-\begin{frame}{Modelos: simples × múltipla, linear × log}{Ajuste com $p\in\{1,2,4,6\}$ e $N\geq10^6$; erro na validação (\%, média $\pm$ DP)}
-  \begin{columns}[T, onlytextwidth]
-    \column{0.56\textwidth}
-      \includegraphics[width=\linewidth]{modelos.png}
-    \column{0.42\textwidth}
-      \scriptsize
-      \input{../figuras/tab_modelos.tex}
+\begin{frame}{Modelos: simples × múltipla, linear × log}{Previsão de cada modelo com $N=10^8$; ajuste com $p\in\{1,2,4,6\}$ e $N\geq10^6$}
+  \centering
+  \includegraphics[height=0.52\textheight]{modelos.png}\\
+  \small Sem $p$, 1 e 12 \textit{threads} dão o mesmo tempo; na escala linear, a previsão chega a ficar negativa
+\end{frame}
 
-      \vspace{0.8em}
-      \footnotesize Sem $p$, 1 e 12 \textit{threads} dão o mesmo tempo. Na escala linear, cada \textit{thread} desconta o mesmo tempo para qualquer $N$ e a previsão fica negativa. Só a múltipla em log acompanha os núcleos físicos; nenhuma prevê o SMT.
-  \end{columns}
+\begin{frame}{Modelos: erro na validação}{Erro absoluto em \%, média $\pm$ DP, nas \textit{threads} fora do ajuste}
+  \centering
+  \small
+  \input{../figuras/tab_modelos.tex}
+
+  \vspace{1.2em}
+  \begin{itemize}
+    \item Regressão simples (só $N$): ignora as \textit{threads}
+    \item Escala linear: cada \textit{thread} desconta o mesmo tempo para qualquer $N$
+    \item Múltipla em log: $T \approx k\,N/p$; acompanha os núcleos físicos, não o SMT
+  \end{itemize}
 \end{frame}
 
 \begin{frame}{Comparação de sementes}{Um ponto por execução; cada execução tem a sua semente}

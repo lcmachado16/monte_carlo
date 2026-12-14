@@ -10,7 +10,7 @@ Estimativa de $\pi$ por Monte Carlo: sorteia $N$ pontos $(x,y)$ em $[-1, 1] \tim
 2. **Medição.** `scripts/executor.sh` registra o ambiente (`ambiente.txt`), faz um aquecimento e roda cada linha do plano como um processo, gravando os resultados.
 3. **Sessões.** O plano é medido em três sessões espaçadas no tempo (`scripts/mede_sessoes.sh`), porque execuções seguidas não são réplicas independentes.
 4. **Versionamento.** Os dados entram no git junto com `dados/SHA256SUMS`, um hash SHA-256 por arquivo de dados e do código de coleta.
-5. **Análise.** `analise.Rmd` valida cada execução contra o plano e gera o caderno (`relatorio/analise.html`), as figuras e `figuras/numeros.tex`. O relatório e os slides leem os números desse arquivo; nenhum é digitado à mão.
+5. **Análise.** `analise.Rmd` valida cada execução contra o plano e gera o caderno (`docs/analise.html`), as figuras e `docs/figuras/numeros.tex`. O relatório e os slides leem os números desse arquivo; nenhum é digitado à mão.
 6. **Entrega.** `make tarball` cria `lucas_machado_03.tgz`.
 
 ## Como reproduzir
@@ -51,7 +51,7 @@ for k in 1 2 3; do [ $k -gt 1 ] && sleep 240; make run SESSAO=$k; done; make pon
 | `dados/fedora/S<k>/` | as mesmas sessões na segunda máquina |
 | `dados/SHA256SUMS` | *hashes* dos dados e do código de coleta |
 | `analise.Rmd` | análise literal |
-| `figuras/` | gerada por `make`: figuras, números e tabelas |
-| `relatorio/`, `slides/` | relatório (ACM) e apresentação |
+| `docs/relatorio/`, `docs/slides/` | relatório (ACM) e apresentação |
+| `docs/figuras/`, `docs/analise.html` | gerados por `make`: figuras, números, tabelas e o caderno renderizado |
 
 Uso direto: `./bin/monte_carlo <N> <Threads> <Repeticao> <Semente> [pontos.csv]`. A sequencial, `bin/monte_carlo_seq`, só aceita 1 thread. `make clean` não apaga `dados/`; `make distclean` apaga.

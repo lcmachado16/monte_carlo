@@ -1,11 +1,10 @@
 # Gerados pelo Makefile (make clean remove)
 bin/
-figuras/
-relatorio/.build/
-slides/.build/
-relatorio/relatorio.pdf
-slides/slides.pdf
-relatorio/analise.html
+docs/figuras/
+docs/*/.build/
+docs/relatorio/relatorio.pdf
+docs/slides/slides.pdf
+docs/analise.html
 lucas_machado_*.tgz
 
 # Temporarios do executor (os dados medidos em dados/S<k>/ sao versionados)

@@ -18,8 +18,8 @@ options(scipen = 999, OutDec = ",")
 ```{r pacotes, include=FALSE}
 suppressPackageStartupMessages({library(dplyr); library(tidyr); library(readr)
                                 library(ggplot2); library(scales)})
-dir.create("figuras", showWarnings = FALSE)
-salva <- function(p, nome) ggsave(file.path("figuras", nome), p, width = 7.5, height = 4.2, dpi = 200, bg = "white")
+dir.create("docs/figuras", recursive = TRUE, showWarnings = FALSE)
+salva <- function(p, nome) ggsave(file.path("docs/figuras", nome), p, width = 7.5, height = 4.2, dpi = 200, bg = "white")
 pal <- c("1" = "#2a78d6", "2" = "#eb6834", "4" = "#1baf7a", "8" = "#eda100")
 tema <- theme_minimal(base_size = 11) +
   theme(panel.grid.minor = element_blank(), legend.position = "top")
@@ -157,7 +157,7 @@ for (k in c(100, 1000, nrow(pts))) {
   sub <- filter(pts, local <= k / n_distinct(pts$Thread))
   q <- p_pts %+% sub + labs(title = paste0("N = ", format(nrow(sub), big.mark = "."),
                                            ",  π̂ = ", format(round(4 * mean(sub$Dentro), 4), nsmall = 4)))
-  ggsave(sprintf("figuras/pontos_%d.png", k), q, width = 4.2, height = 4.6, dpi = 200, bg = "white")
+  ggsave(sprintf("docs/figuras/pontos_%d.png", k), q, width = 4.2, height = 4.6, dpi = 200, bg = "white")
 }
 classes <- 20
 p_unif <- pts %>% pivot_longer(c(X, Y), names_to = "coordenada", values_to = "valor") %>%
@@ -599,14 +599,14 @@ writeLines(knitr::kable(sem %>% transmute(N = format(N, big.mark = "."), n,
                         format = "latex", booktabs = TRUE, escape = FALSE, linesep = "", align = "rrcrrr",
                         col.names = c("$N$", "Sementes", "Média de $\\widehat{\\pi}$ [IC95\\%]",
                                       "DP obs.", "$\\sigma(N)$", "$|z|\\leq2$ (\\%)")),
-           "figuras/tab_sementes.tex")
-writeLines(sprintf("\\newcommand{\\%s}{%s}", names(num), num), "figuras/numeros.tex")
+           "docs/figuras/tab_sementes.tex")
+writeLines(sprintf("\\newcommand{\\%s}{%s}", names(num), num), "docs/figuras/numeros.tex")
 tab <- s_max %>% transmute(p = Threads, T = br(media, 3), S = sprintf("%s [%s; %s]", br(S), br(inf), br(sup)),
                            E = br(E)) %>%
   rbind(tibble(p = "seq", T = br(base$m0[base$N == nmax], 3), S = "1", E = "--"), .)
 writeLines(knitr::kable(tab, format = "latex", booktabs = TRUE, align = "rrcr",
                         col.names = c("$p$", "$T$ (s)", "$S$ [IC95\\%]", "$E$"), escape = FALSE, linesep = ""),
-           "figuras/tab_speedup.tex")
+           "docs/figuras/tab_speedup.tex")
 num
 ```
 

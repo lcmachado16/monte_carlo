@@ -26,7 +26,7 @@ TGZ     = $(AUTOR)_$(ENTREGA).tgz
 all: relatorio slides
 
 dirs:
-	mkdir -p bin dados figuras
+	mkdir -p bin dados
 
 $(TARGET): $(SRC) | dirs
 	$(CXX) $(SRC) -o $(TARGET) $(CXXFLAGS)
@@ -55,24 +55,24 @@ $(PONTOS_CSV): | $(TARGET)
 pontos: $(PONTOS_CSV)
 
 # Relatorio e slides leem figuras e numeros gerados pelo caderno.
-figuras/numeros.tex: $(RMD_FILE) $(wildcard dados/S*/output_resultados.csv dados/fedora/S*/output_resultados.csv)
+docs/figuras/numeros.tex: $(RMD_FILE) $(wildcard dados/S*/output_resultados.csv dados/fedora/S*/output_resultados.csv)
 	$(MAKE) analise
-relatorio: relatorio/relatorio.tex relatorio/acmart.cls figuras/numeros.tex
-slides: figuras/numeros.tex slides/slides.tex slides/beamerthemeINF.sty slides/logos/inf-logo-fundo-claro.pdf slides/logos/inf-logo-fundo-escuro.pdf
+relatorio: docs/relatorio/relatorio.tex docs/relatorio/acmart.cls docs/figuras/numeros.tex
+slides: docs/figuras/numeros.tex docs/slides/slides.tex docs/slides/beamerthemeINF.sty docs/slides/logos/inf-logo-fundo-claro.pdf docs/slides/logos/inf-logo-fundo-escuro.pdf
 
 relatorio slides:
-	cd $@ && $(LATEXMK) $(LATEXFLAGS) $@.tex
-	cp $@/.build/$@.pdf $@/$@.pdf
-	@echo "Gerado: $@/$@.pdf"
+	cd docs/$@ && $(LATEXMK) $(LATEXFLAGS) $@.tex
+	cp docs/$@/.build/$@.pdf docs/$@/$@.pdf
+	@echo "Gerado: docs/$@/$@.pdf"
 
 analise: $(RMD_FILE)
 	@ls dados/S*/output_resultados.csv > /dev/null 2>&1 || { echo "Sem dados: make run SESSAO=1"; exit 1; }
-	rm -rf figuras && mkdir -p relatorio figuras
-	$(RSCRIPT) -e "rmarkdown::render('$(RMD_FILE)', output_dir = 'relatorio')"
+	rm -rf docs/figuras && mkdir -p docs/figuras
+	$(RSCRIPT) -e "rmarkdown::render('$(RMD_FILE)', output_dir = 'docs')"
 
 clean:
-	rm -rf bin/ figuras/ analise_cache/ relatorio/.build/ slides/.build/
-	rm -f relatorio/relatorio.pdf slides/slides.pdf relatorio/analise.html
+	rm -rf bin/ docs/figuras/ analise_cache/ docs/relatorio/.build/ docs/slides/.build/
+	rm -f docs/relatorio/relatorio.pdf docs/slides/slides.pdf docs/analise.html
 
 # Apaga tambem as medicoes.
 distclean: clean
@@ -111,7 +111,7 @@ versiona-dados: hashes
 
 # Tarball de entrega: clone raso do git (so o ultimo commit) mais o que e gerado
 # (PDFs, caderno renderizado e figuras).
-GERADOS = $(wildcard relatorio/relatorio.pdf slides/slides.pdf relatorio/analise.html figuras/*)
+GERADOS = $(wildcard docs/relatorio/relatorio.pdf docs/slides/slides.pdf docs/analise.html docs/figuras/*)
 
 tgz compress: tarball
 # Faz tudo: versiona dados novos, gera caderno, relatorio e slides, confere e empacota.

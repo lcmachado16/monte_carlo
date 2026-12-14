@@ -27,7 +27,8 @@ LATEXFLAGS = -pdf -file-line-error -halt-on-error -interaction=nonstopmode -outd
 
 ENTREGA = 03
 AUTOR   = lucas_machado
-TGZ     = $(AUTOR)_$(ENTREGA).tgz
+PASTA   = $(AUTOR)_$(ENTREGA)
+TGZ     = $(PASTA).tgz
 
 .PHONY: all dirs compile input run rerun sessoes pontos analise relatorio slides clean distclean hashes verificar-dados versiona-dados resumo tarball tgz compress
 
@@ -129,10 +130,10 @@ tgz compress: tarball
 # Faz tudo: versiona dados novos, gera caderno, relatorio e slides, confere e empacota.
 tarball: versiona-dados all verificar-dados
 	@test -z "$$(git status --porcelain)" || echo "Aviso: ha arquivos nao commitados (ex.: dados); o tarball leva so o ultimo commit."
-	rm -rf .tarball && git clone -q --depth 1 file://$(CURDIR) .tarball/entrega$(ENTREGA)
-	git -C .tarball/entrega$(ENTREGA) remote remove origin
-	@cmp -s $(MANIFESTO) .tarball/entrega$(ENTREGA)/$(MANIFESTO) && (cd .tarball/entrega$(ENTREGA) && sha256sum --quiet -c $(MANIFESTO)) || \
+	rm -rf .tarball && git clone -q --depth 1 file://$(CURDIR) .tarball/$(PASTA)
+	git -C .tarball/$(PASTA) remote remove origin
+	@cmp -s $(MANIFESTO) .tarball/$(PASTA)/$(MANIFESTO) && (cd .tarball/$(PASTA) && sha256sum --quiet -c $(MANIFESTO)) || \
 	  { rm -rf .tarball; echo "Entrega interrompida: dados e $(MANIFESTO) precisam estar no ultimo commit."; exit 1; }
-	$(if $(GERADOS),cp --parents $(GERADOS) .tarball/entrega$(ENTREGA)/)
-	tar -czf $(TGZ) -C .tarball entrega$(ENTREGA) && rm -rf .tarball
+	$(if $(GERADOS),tar -cf - $(GERADOS) | tar -xf - -C .tarball/$(PASTA))
+	tar -czf $(TGZ) -C .tarball $(PASTA) && rm -rf .tarball
 	@echo "Gerado: $(TGZ) ($$(du -h $(TGZ) | cut -f1))"

@@ -7,7 +7,7 @@ printf '%-16s %-14s %-16s %6s %6s %5s  %-8s %s\n' Sessao Sistema Inicio Execs In
 for d in dados/*/S*/; do
   [ -f "$d/output_resultados.csv" ] || continue
   v() { sed -n "s/^$1=//p" "$d/ambiente.txt"; }
-  ini=$(v DATA); t=$(date -d "$ini" +%s)
+  ini=$(v DATA); t=$(date -d "$ini" +%s 2>/dev/null || date -j -f "%Y-%m-%dT%H:%M:%S" "${ini:0:19}" +%s)
   grupo=$(dirname "$d"); delta=-
   [ "$grupo" = "$g_ant" ] && delta=$(( (t - t_ant) / 60 )); g_ant=$grupo; t_ant=$t
   plano=$(tail -n +2 "$d/input_experimentos.csv" | cut -d, -f2,4,5 | sort | uniq -c | sha256sum | cut -c1-8)

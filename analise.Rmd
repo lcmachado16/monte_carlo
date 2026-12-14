@@ -29,7 +29,7 @@ lab_N <- labeller(N = function(x) paste0("N = ", formatC(as.numeric(x), format =
 
 ## 1. Objetivo
 
-Caderno de análise da Etapa 3: lê as sessões medidas (`dados/S<k>/`), valida os dados e
+Caderno de análise da Etapa 3: lê as sessões medidas (`dados/<máquina>/S<k>/`), valida os dados e
 analisa (i) a **precisão** de π̂ em função de N e (ii) o **desempenho** (tempo, speedup,
 eficiência) das versões sequencial e paralela, conforme as métricas da Entrega 1. Todo número
 do texto é calculado a partir dos dados; `make analise` regenera o caderno.
@@ -39,9 +39,10 @@ do texto é calculado a partir dos dados; `make analise` regenera o caderno.
 Registrado por `scripts/registra_ambiente.sh` no início de cada sessão.
 
 ```{r ambiente}
-sessoes <- sort(basename(dirname(Sys.glob("dados/S*/output_resultados.csv"))))
+raiz <- file.path("dados", Sys.getenv("PRINCIPAL", "debian"))   # maquina principal
+sessoes <- sort(basename(dirname(Sys.glob(file.path(raiz, "S*/output_resultados.csv")))))
 le_amb <- function(k) {
-  l <- readLines(file.path("dados", k, "ambiente.txt"))
+  l <- readLines(file.path(raiz, k, "ambiente.txt"))
   setNames(sub("^[^=]*=", "", l), sub("=.*$", "", l))
 }
 amb <- lapply(setNames(sessoes, sessoes), le_amb)
@@ -58,7 +59,7 @@ execução de aquecimento descartada. A versão sequencial é o mesmo fonte comp
 
 ```{r doe}
 inp <- bind_rows(lapply(sessoes, function(k)
-  read_csv(file.path("dados", k, "input_experimentos.csv"), show_col_types = FALSE) %>% mutate(Sessao = k)))
+  read_csv(file.path(raiz, k, "input_experimentos.csv"), show_col_types = FALSE) %>% mutate(Sessao = k)))
 ordem_cfg <- c("seq", paste0("p=", sort(unique(inp$Threads))))
 config <- function(versao, p) factor(ifelse(versao == "seq", "seq", paste0("p=", p)), ordem_cfg)
 inp %>% mutate(Config = config(Versao, Threads)) %>%
@@ -76,7 +77,7 @@ execução tem semente própria (`scripts/gera_layout.R`).
 
 ```{r dados}
 res <- bind_rows(lapply(sessoes, function(k)
-  read_csv(file.path("dados", k, "output_resultados.csv"), show_col_types = FALSE) %>% mutate(Sessao = k)))
+  read_csv(file.path(raiz, k, "output_resultados.csv"), show_col_types = FALSE) %>% mutate(Sessao = k)))
 pi_ref <- pi
 chk <- inp %>% inner_join(res, by = c("Sessao", "Ordem"), suffix = c("", ".out"))
 checks <- c(
@@ -493,21 +494,22 @@ casa decimal, mas a média das `r sem$n[1]` sementes é `r format(round(sem$medi
 ## Apêndice B: comparação entre ambientes
 
 ```{r ambientes-le, include=FALSE}
-outro <- sort(basename(dirname(Sys.glob("dados/fedora/S*/output_resultados.csv"))))
+raiz2 <- setdiff(unique(dirname(dirname(Sys.glob("dados/*/S*/output_resultados.csv")))), raiz)[1]
+outro <- if (is.na(raiz2)) character(0) else sort(basename(dirname(Sys.glob(file.path(raiz2, "S*/output_resultados.csv")))))
 tem_outro <- length(outro) > 0
 ```
 
-`r if (!tem_outro) "Sem dados de um segundo ambiente em dados/fedora/." else "O mesmo plano, com as mesmas sementes, foi medido numa segunda máquina com a mesma configuração (dados/fedora/). Máquina, kernel e compilador mudam juntos: uma diferença de tempo não se atribui só ao sistema operacional."`
+`r if (!tem_outro) "Sem dados de um segundo ambiente em dados/." else paste0("O mesmo plano, com as mesmas sementes, foi medido numa segunda máquina com a mesma configuração (", raiz2, "/). Sistema, kernel e compilador mudam juntos: uma diferença de tempo não se atribui a um fator só.")`
 
 ```{r ambientes, eval=tem_outro}
-l2 <- readLines(file.path("dados/fedora", outro[1], "ambiente.txt"))
+l2 <- readLines(file.path(raiz2, outro[1], "ambiente.txt"))
 amb2 <- setNames(sub("^[^=]*=", "", l2), sub("=.*$", "", l2))
 n1 <- sub(" .*", "", amb[[1]][["SO"]]); n2 <- sub(" .*", "", amb2[["SO"]])
 if (n1 == n2) n2 <- paste(n2, "(2ª máquina)")
 itens2 <- c("CPU_MODELO", "SO", "KERNEL", "COMPILADOR", "GOVERNOR", "ENERGIA")
 knitr::kable(data.frame(itens2, unname(amb[[1]][itens2]), unname(amb2[itens2])), col.names = c("Item", n1, n2))
 res2 <- bind_rows(lapply(outro, function(k)
-  read_csv(file.path("dados/fedora", k, "output_resultados.csv"), show_col_types = FALSE) %>% mutate(Sessao = k)))
+  read_csv(file.path(raiz2, k, "output_resultados.csv"), show_col_types = FALSE) %>% mutate(Sessao = k)))
 pares <- inner_join(res, res2, by = c("Sessao", "Ordem"), suffix = c("", ".2")) %>% filter(Semente == Semente.2)
 resumo2 <- res2 %>% group_by(Versao, N, Threads) %>%
   summarise(n = n(), media = mean(Tempo_Execucao), dp = sd(Tempo_Execucao), .groups = "drop")

@@ -1,5 +1,5 @@
 # Plano de experimentos de uma sessao: fatorial completo em ordem aleatoria, uma
-# semente distinta por execucao. SESSAO=k: outra ordem e outras sementes, em dados/S<k>/.
+# semente distinta por execucao. SESSAO=k: outra ordem e outras sementes, em DIR_SESSAO.
 options(scipen = 999)          # evita 1e+09 no CSV (stoll() do C++)
 
 SESSAO <- as.integer(Sys.getenv("SESSAO", "1"))
@@ -20,7 +20,7 @@ design$Semente <- SESSAO * 1e9 + sample.int(1e9 - 1, nrow(design))
 design$Ordem <- seq_len(nrow(design))
 design <- design[, c("Ordem", "Versao", "Repeticao", "Threads", "N", "Semente")]
 
-saida <- sprintf("dados/S%d/input_experimentos.csv", SESSAO)
+saida <- file.path(Sys.getenv("DIR_SESSAO", sprintf("dados/S%d", SESSAO)), "input_experimentos.csv")
 dir.create(dirname(saida), recursive = TRUE, showWarnings = FALSE)
 write.csv(design, saida, row.names = FALSE, quote = FALSE)
 cat(sprintf("Sessao %d: %d execucoes -> %s\n", SESSAO, nrow(design), saida))

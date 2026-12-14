@@ -25,21 +25,22 @@ make tarball                # versiona dados novos, gera tudo, confere os hashes
 ```
 
 Medir na tomada, com o governor em `performance` e a máquina ociosa. Uma sessão isolada: `make run SESSAO=k`.
-Os dados medidos já estão no repositório, e `make run` não refaz uma sessão existente: para medir de novo, usar um clone e apagar antes `dados/S*` e `dados/fedora`.
+Os dados medidos já estão no repositório, e `make run` não refaz uma sessão existente: para medir de novo, usar um clone e apagar antes `dados/*/S*`.
 
 ## Sessões e máquinas
 
-- `dados/S<k>/` é a sessão $k$ da máquina principal. O $k$ identifica o plano: a sessão $k$ usa a semente `20260809 + k`, então tem sempre a mesma ordem e as mesmas sementes, em qualquer máquina.
+- `dados/<máquina>/S<k>/` é a sessão $k$ medida na máquina (o `hostname`, ou `make run MAQUINA=nome`). O $k$ identifica o plano: a sessão $k$ usa a semente `20260809 + k`, então tem sempre a mesma ordem e as mesmas sementes, em qualquer máquina.
 - Refazer uma sessão: `make rerun SESSAO=k` (a anterior fica como `.anterior`). Mais sessões: $k = 4, 5, \ldots$
-- `dados/fedora/S<k>/` guarda o mesmo plano medido numa segunda máquina (apêndice B do caderno e do relatório). Como as sementes coincidem, as execuções se comparam uma a uma.
+- A análise principal usa `dados/debian/` (`make PRINCIPAL=debian`); `dados/fedora/` entra no apêndice B do caderno e do relatório. Como as sementes coincidem, as execuções se comparam uma a uma.
 - `make resumo` mostra, para cada sessão, o sistema, o início, os minutos desde a sessão anterior e dois *hashes*: do plano e do código medido. Mesmo plano e mesmo código: sessões comparáveis.
 - `make verificar-dados` confere os dados contra `dados/SHA256SUMS`.
 
-Na segunda máquina, as sessões foram medidas num clone, com 4 min de intervalo, e copiadas para `dados/fedora/`:
+Na segunda máquina, as sessões foram medidas num clone, com 4 min de intervalo, e copiadas de volta:
 
 ```bash
-git clone -q ~/git/monte_carlo /tmp/fedora && cd /tmp/fedora && rm -rf dados/S* dados/fedora
-for k in 1 2 3; do [ $k -gt 1 ] && sleep 240; make run SESSAO=$k; done; make pontos
+git clone -q ~/git/monte_carlo /tmp/fedora && cd /tmp/fedora && rm -rf dados/*/S*
+for k in 1 2 3; do [ $k -gt 1 ] && sleep 240; make run SESSAO=$k; done
+cp -r /tmp/fedora/dados/fedora ~/git/monte_carlo/dados/
 ```
 
 ## Estrutura
@@ -48,8 +49,9 @@ for k in 1 2 3; do [ $k -gt 1 ] && sleep 240; make run SESSAO=$k; done; make pon
 |---|---|
 | `src/monte_carlo.cpp` | objeto computacional (C++ / OpenMP) |
 | `scripts/` | plano, execução, registro do ambiente, sessões e resumo |
-| `dados/S<k>/` | plano, resultados e ambiente de cada sessão |
+| `dados/debian/S<k>/` | plano, resultados e ambiente de cada sessão (máquina principal) |
 | `dados/fedora/S<k>/` | as mesmas sessões na segunda máquina |
+| `dados/pontos.csv` | pontos de uma execução pequena, para os gráficos |
 | `dados/SHA256SUMS` | *hashes* dos dados e do código de coleta |
 | `analise.Rmd` | análise literal |
 | `docs/relatorio/`, `docs/slides/` | relatório (ACM) e apresentação |

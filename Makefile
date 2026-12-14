@@ -7,9 +7,12 @@ SRC      = src/monte_carlo.cpp
 
 SCRIPT_R_INPUT = scripts/gera_layout.R
 SCRIPT_SHELL   = scripts/executor.sh
-# Cada sessao fica em dados/S<k>/: make run SESSAO=2
+# Cada sessao fica em dados/<maquina>/S<k>/ (maquina = hostname): make run SESSAO=2
+# A analise principal usa dados/$(PRINCIPAL)/; as outras maquinas entram no apendice B.
+MAQUINA       ?= $(shell hostname -s)
+PRINCIPAL     ?= debian
 SESSAO        ?= 1
-DIR_SESSAO     = dados/S$(SESSAO)
+DIR_SESSAO     = dados/$(MAQUINA)/S$(SESSAO)
 INPUT_CSV      = $(DIR_SESSAO)/input_experimentos.csv
 OUTPUT_CSV     = $(DIR_SESSAO)/output_resultados.csv
 
@@ -36,7 +39,7 @@ compile: $(TARGET) $(SEQ)
 
 # Plano e resultados so sao gerados se nao existirem: o que foi medido nao muda.
 $(INPUT_CSV): | $(SCRIPT_R_INPUT) dirs
-	SESSAO=$(SESSAO) $(RSCRIPT) $(SCRIPT_R_INPUT)
+	SESSAO=$(SESSAO) DIR_SESSAO=$(DIR_SESSAO) $(RSCRIPT) $(SCRIPT_R_INPUT)
 input: $(INPUT_CSV)
 
 $(OUTPUT_CSV): | $(TARGET) $(SEQ) $(INPUT_CSV)
@@ -55,7 +58,7 @@ $(PONTOS_CSV): | $(TARGET)
 pontos: $(PONTOS_CSV)
 
 # Relatorio e slides leem figuras e numeros gerados pelo caderno.
-docs/figuras/numeros.tex: $(RMD_FILE) $(wildcard dados/S*/output_resultados.csv dados/fedora/S*/output_resultados.csv)
+docs/figuras/numeros.tex: $(RMD_FILE) $(wildcard dados/*/S*/output_resultados.csv)
 	$(MAKE) analise
 relatorio: docs/relatorio/relatorio.tex docs/relatorio/acmart.cls docs/figuras/numeros.tex
 slides: docs/figuras/numeros.tex docs/slides/slides.tex docs/slides/beamerthemeINF.sty docs/slides/logos/inf-logo-fundo-claro.pdf docs/slides/logos/inf-logo-fundo-escuro.pdf
@@ -66,9 +69,9 @@ relatorio slides:
 	@echo "Gerado: docs/$@/$@.pdf"
 
 analise: $(RMD_FILE)
-	@ls dados/S*/output_resultados.csv > /dev/null 2>&1 || { echo "Sem dados: make run SESSAO=1"; exit 1; }
+	@ls dados/$(PRINCIPAL)/S*/output_resultados.csv > /dev/null 2>&1 || { echo "Sem dados em dados/$(PRINCIPAL)/: make run SESSAO=1"; exit 1; }
 	rm -rf docs/figuras && mkdir -p docs/figuras
-	$(RSCRIPT) -e "rmarkdown::render('$(RMD_FILE)', output_dir = 'docs')"
+	PRINCIPAL=$(PRINCIPAL) $(RSCRIPT) -e "rmarkdown::render('$(RMD_FILE)', output_dir = 'docs')"
 
 clean:
 	rm -rf bin/ docs/figuras/ analise_cache/ docs/relatorio/.build/ docs/slides/.build/
@@ -80,7 +83,7 @@ distclean: clean
 
 # Manifesto SHA-256, um hash por arquivo: codigo de coleta e dados de todas as sessoes.
 CODIGO_COLETA = src/monte_carlo.cpp scripts/gera_layout.R scripts/executor.sh scripts/registra_ambiente.sh
-SESSOES_MEDIDAS = $(sort $(dir $(wildcard dados/S*/output_resultados.csv dados/fedora/S*/output_resultados.csv)))
+SESSOES_MEDIDAS = $(sort $(dir $(wildcard dados/*/S*/output_resultados.csv)))
 ARQUIVOS_SESSAO = input_experimentos.csv output_resultados.csv ambiente.txt lscpu.txt
 ARQUIVOS_HASH = $(CODIGO_COLETA) $(foreach d,$(SESSOES_MEDIDAS),$(addprefix $(d),$(ARQUIVOS_SESSAO))) $(wildcard dados/pontos.csv)
 MANIFESTO = dados/SHA256SUMS

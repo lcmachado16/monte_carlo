@@ -2,8 +2,8 @@
 # Executa o plano de uma sessao (make run SESSAO=k): uma linha do plano = um processo.
 set -uo pipefail
 export LC_ALL=C   # ponto decimal (em pt_BR o printf do bash esperava virgula)
-INPUT_CSV="${1:-dados/S1/input_experimentos.csv}"
-OUTPUT_CSV="${2:-dados/S1/output_resultados.csv}"
+INPUT_CSV="$1"
+OUTPUT_CSV="$2"
 DIR=$(dirname "$OUTPUT_CSV")
 AMBIENTE="$DIR/ambiente.txt"
 TMP_CSV="${OUTPUT_CSV}.tmp"

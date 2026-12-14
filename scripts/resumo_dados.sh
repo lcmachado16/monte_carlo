@@ -4,7 +4,7 @@
 # codigo: monte_carlo.cpp, gera_layout.R e executor.sh usados na medicao.
 cd "$(dirname "$0")/.."
 printf '%-16s %-14s %-16s %6s %5s  %-8s %s\n' Sessao Sistema Inicio Execs "Δmin" Plano Codigo
-for d in dados/S*/ dados/fedora/S*/; do
+for d in dados/*/S*/; do
   [ -f "$d/output_resultados.csv" ] || continue
   v() { sed -n "s/^$1=//p" "$d/ambiente.txt"; }
   ini=$(v DATA); t=$(date -d "$ini" +%s)

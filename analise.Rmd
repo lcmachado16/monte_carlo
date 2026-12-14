@@ -630,6 +630,28 @@ p_alt <- ggplot(curvas, aes(Threads, prev, colour = Modelo)) +
                         ". Pontos: média observada com IC95%; linhas: previsão de cada modelo.")) +
   theme(legend.position = "bottom") + guides(colour = guide_legend(ncol = 2))
 p_alt; salva(p_alt, "modelos.png")
+
+m_log <- alt[["Log múltipla: log T ~ log N + log p"]]
+grade2 <- expand.grid(N = sort(unique(mod_d$N)), Threads = seq(1, max(mod_d$Threads), by = .25))
+grade2$prev <- m_log$prev(grade2)
+obs2 <- mod_d %>% group_by(N, Threads) %>%
+  summarise(media = mean(Tempo_Execucao), ic = qt(.975, n() - 1) * sd(Tempo_Execucao) / sqrt(n()), .groups = "drop") %>%
+  mutate(Grupo = grupo_val(Threads))
+rotulo_n <- function(x) {
+  paste0("N = ", format(as.numeric(x), big.mark = "."))
+}
+p_pr <- ggplot() +
+  geom_line(data = grade2, aes(Threads, prev), colour = "#184f95", linewidth = .8) +
+  geom_errorbar(data = obs2, aes(Threads, ymin = media - ic, ymax = media + ic, colour = Grupo), width = .4) +
+  geom_point(data = obs2, aes(Threads, media, colour = Grupo), size = 1.8) +
+  facet_wrap(~ N, scales = "free_y", labeller = as_labeller(rotulo_n)) +
+  expand_limits(y = 0) +
+  scale_x_continuous(breaks = c(1, 2, 4, 6, 8, 12), limits = c(0, max(mod_d$Threads) + .5)) +
+  scale_colour_manual(values = c("ajuste" = "#2a78d6", "3 e 5" = "#eb6834", "8 e 12" = "#2e9e5b")) +
+  labs(x = "Threads (p)", y = "Tempo (s)", colour = NULL,
+       caption = "Linha: previsão do modelo (ajustado com p ∈ {1, 2, 4, 6}). Pontos: média medida com IC95%.") +
+  theme(legend.position = "bottom")
+p_pr; salva(p_pr, "previsto_real.png")
 curto <- c("Linear, só $N$", "Linear, $N$ e $p$", "Log, só $N$", "Log, $N$ e $p$")
 tab_tex <- tab_alt %>% mutate(erro = sub(" ± ", "$\\pm$", erro, fixed = TRUE)) %>%
   pivot_wider(names_from = Grupo, values_from = erro) %>% mutate(Modelo = curto[match(Modelo, names(alt))])

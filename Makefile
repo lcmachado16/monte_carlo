@@ -1,5 +1,7 @@
 CXX      = g++
-RSCRIPT  = LC_ALL=C.UTF-8 Rscript
+# macOS nao tem o locale C.UTF-8
+UTF8     = $(if $(filter Darwin,$(shell uname)),en_US.UTF-8,C.UTF-8)
+RSCRIPT  = LC_ALL=$(UTF8) Rscript
 CXXFLAGS = -fopenmp -O3
 TARGET   = bin/monte_carlo
 SEQ      = bin/monte_carlo_seq

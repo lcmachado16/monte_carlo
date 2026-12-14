@@ -239,6 +239,10 @@ se equilibrar e $S=$~\Sdoze{} \SdozeIC: o SMT acrescenta \ganhoSMT\% \ganhoSMTIC
 \nucleos{} \textit{threads}. A segunda \textit{thread} de cada núcleo
 aproveita unidades de execução que a primeira deixa ociosas, mas o
 ganho fica longe de dobrar.
+\ifdefined\SseteE
+Um plano estendido, com $p$ de 1 a 12, reforça essa leitura
+(Apêndice~\ref{sec:estendido}).
+\fi
 
 \subsection{Frequência e sessões}
 A frequência lida antes de cada execução (Figura~\ref{fig:freq}, esquerda)
@@ -403,6 +407,25 @@ para a segunda \textit{thread} de cada núcleo.
   \caption{\textit{Speedup} com $N=10^8$ nos dois ambientes, com IC de 95\%.}
   \label{fig:ambientes}
   \Description{Curvas de speedup dos dois ambientes em função do número de threads.}
+\end{figure}
+\fi
+
+\ifdefined\SseteE
+\section{Plano estendido}\label{sec:estendido}
+Na máquina principal, um plano com $N$ até $10^9$ e $p$ de 1 a 12 foi medido
+em três sessões, com 4 min de intervalo (Figura~\ref{fig:estendido}). Com
+$N=10^9$ e 7 \textit{threads}, $S=$~\SseteE{} \SseteEIC, abaixo de \SseisE{}
+\SseisEIC{} com \nucleos{}; de 7 a 12, o \textit{speedup} cresce quase em linha
+com $p$ e chega a \SdozeE{} \SdozeEIC. É o que se espera se o tempo for
+ditado pelos núcleos com duas \textit{threads}, como supõe a hipótese de
+desbalanceamento, que o tempo global, sozinho, não comprova.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.8\linewidth]{estendido.png}
+  \caption{\textit{Speedup} do plano estendido, com $N=10^8$ e $10^9$ e IC de 95\%.}
+  \label{fig:estendido}
+  \Description{O speedup cai de 6 para 7 threads e cresce de 7 a 12.}
 \end{figure}
 \fi
 

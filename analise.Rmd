@@ -508,7 +508,10 @@ casa decimal, mas a média das `r sem$n[1]` sementes é `r format(round(sem$medi
 ## Apêndice B: comparação entre ambientes
 
 ```{r ambientes-le, include=FALSE}
-raiz2 <- setdiff(unique(dirname(dirname(Sys.glob("dados/*/S*/output_resultados.csv")))), raiz)[1]
+raiz2 <- file.path("dados", Sys.getenv("SEGUNDA", "fedora"))
+if (!dir.exists(raiz2)) {
+  raiz2 <- NA
+}
 outro <- character(0)
 if (!is.na(raiz2)) {
   outro <- sort(basename(dirname(Sys.glob(file.path(raiz2, "S*/output_resultados.csv")))))
@@ -666,6 +669,48 @@ cada *thread* desconta o mesmo tempo para qualquer N, o que leva a previsões ne
 o efeito de p multiplica o tempo, como em T ≈ k·N/p, e só a regressão múltipla em log acompanha os
 dados entre os núcleos físicos. Nenhum dos quatro prevê o SMT.
 
+## Apêndice D: plano estendido
+
+```{r estendido-le, include=FALSE}
+raiz_e <- file.path("dados", "estendido")
+tem_est <- length(Sys.glob(file.path(raiz_e, "S*/output_resultados.csv"))) > 0
+```
+
+`r if (tem_est) { "Mesma máquina principal, com N até 10⁹ e p de 1 a 12, em três sessões com 4 min de intervalo. O plano saiu do mesmo gera_layout.R, com n_pontos <- 10^(4:9) e n_threads <- 1:12." } else { "Sem dados do plano estendido em dados/estendido/." }`
+
+```{r estendido, eval=tem_est}
+est <- bind_rows(lapply(Sys.glob(file.path(raiz_e, "S*/output_resultados.csv")), function(f) {
+  read_csv(f, show_col_types = FALSE) %>% mutate(Sessao = basename(dirname(f)))
+}))
+te <- est %>% group_by(Versao, Threads, N) %>%
+  summarise(media = mean(Tempo_Execucao), dp = sd(Tempo_Execucao), n = n(), .groups = "drop")
+se_est <- te %>% filter(Versao == "omp") %>%
+  left_join(te %>% filter(Versao == "seq") %>% select(N, ms = media, ds = dp, ns = n), by = "N") %>%
+  mutate(S = ms / media, ep = S * sqrt((ds / (sqrt(ns) * ms))^2 + (dp / (sqrt(n) * media))^2),
+         inf = S - 1.96 * ep, sup = S + 1.96 * ep) %>%
+  filter(N >= 1e8)
+rotulo_e <- function(x) {
+  paste0("N = ", format(as.numeric(x), big.mark = "."))
+}
+p_est <- ggplot(se_est, aes(Threads, S, colour = factor(N), fill = factor(N))) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dotted", colour = "grey50") +
+  geom_vline(xintercept = nuc, colour = "grey70") +
+  geom_ribbon(aes(ymin = inf, ymax = sup), alpha = .25, colour = NA) +
+  geom_line() + geom_point(size = 1.8) +
+  scale_x_continuous(breaks = 1:12, limits = c(0, 12.5)) +
+  expand_limits(y = 0) +
+  scale_colour_manual(values = c("#86b6ef", "#184f95"), labels = rotulo_e) +
+  scale_fill_manual(values = c("#86b6ef", "#184f95"), guide = "none") +
+  labs(x = "Threads (p)", y = "Speedup S", colour = NULL,
+       caption = "Faixas: IC95%. Pontilhado: ideal S = p. Linha vertical: núcleos físicos.") +
+  theme(legend.position = "bottom")
+p_est; salva(p_est, "estendido.png")
+knitr::kable(se_est %>% filter(N == max(N)) %>% transmute(p = Threads, S = round(S, 2), IC = sprintf("[%.2f; %.2f]", inf, sup)),
+             col.names = c("p", "S (N = 10⁹)", "IC95%"))
+```
+
+`r if (tem_est) { "Com 7 threads, o speedup cai abaixo do de 6; de 7 a 12, cresce quase em linha com p. É o que se espera se o tempo for ditado pelos núcleos com duas threads, como supõe a hipótese de desbalanceamento. Com N = 10⁹, o comportamento é o mesmo de 10⁸." } else { "" }`
+
 ## Números e tabelas para o relatório e os slides
 
 ```{r exporta}
@@ -742,6 +787,15 @@ writeLines(knitr::kable(sem %>% transmute(N = format(N, big.mark = "."), n,
                         col.names = c("$N$", "Sementes", "Média de $\\widehat{\\pi}$ [IC95\\%]",
                                       "DP obs.", "$\\sigma(N)$", "$|z|\\leq2$ (\\%)")),
            "docs/figuras/tab_sementes.tex")
+if (exists("se_est")) {
+  s9 <- filter(se_est, N == max(N))
+  ic_e <- function(p) {
+    with(s9[s9$Threads == p, ], sprintf("[%s; %s]", br(inf), br(sup)))
+  }
+  num[c("SseisE", "SseisEIC", "SseteE", "SseteEIC", "SdozeE", "SdozeEIC")] <- c(
+    br(s9$S[s9$Threads == nuc]), ic_e(nuc), br(s9$S[s9$Threads == nuc + 1]), ic_e(nuc + 1),
+    br(s9$S[s9$Threads == logicas]), ic_e(logicas))
+}
 writeLines(sprintf("\\newcommand{\\%s}{%s}", names(num), num), "docs/figuras/numeros.tex")
 tab <- s_max %>% transmute(p = Threads, T = paste(br(media, 3), "$\\pm$", br(dp, 3)), S = sprintf("%s [%s; %s]", br(S), br(inf), br(sup)),
                            E = br(E)) %>%

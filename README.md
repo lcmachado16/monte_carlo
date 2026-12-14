@@ -20,6 +20,7 @@ Os três estão no *tarball* de entrega (`lucas_machado_03.tgz`). No repositóri
 | `scripts/` | plano (`gera_layout.R`), medição (`executor.sh`, `registra_ambiente.sh`), sessões (`mede_sessoes.sh`) e resumo (`resumo_dados.sh`) |
 | `dados/debian/S<k>/` | sessão $k$ na máquina principal: plano, resultados, `ambiente.txt` e `lscpu.txt` |
 | `dados/fedora/S<k>/` | as mesmas sessões na segunda máquina |
+| `dados/estendido/S<k>/` | plano estendido na máquina principal: $N$ até $10^9$, $p$ de 1 a 12 |
 | `dados/pontos.csv` | pontos de uma execução pequena, para os gráficos |
 | `dados/SHA256SUMS` | *hashes* dos dados e do código de coleta |
 | `analise.Rmd` | análise em R Markdown |
@@ -92,6 +93,10 @@ git clone -q ~/git/monte_carlo /tmp/fedora && cd /tmp/fedora && rm -rf dados/*/S
 make sessoes INTERVALO_EM_MINUTOS=4
 cp -r /tmp/fedora/dados/fedora ~/git/monte_carlo/dados/
 ```
+
+### Plano estendido
+
+Medido num clone, com `n_pontos <- 10^(4:9)` e `n_threads <- 1:12` em `scripts/gera_layout.R` e `make sessoes INTERVALO_EM_MINUTOS=4 MAQUINA=extra`; as sessões foram copiadas para `dados/estendido/`. A análise principal não usa esses dados; o caderno e o relatório os mostram em apêndice.
 
 ### Uso direto
 

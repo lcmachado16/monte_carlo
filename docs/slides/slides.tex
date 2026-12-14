@@ -179,6 +179,14 @@
   \centering\scriptsize Esquema com $N=10^8$, em unidades de $T_6$: só o fim (tracejado) é medido
 \end{frame}
 
+\ifdefined\SseteE
+\begin{frame}{Plano estendido: $p$ de 1 a 12}{Mesma máquina, $N$ até $10^9$; faixas: IC95\%}
+  \centering
+  \includegraphics[height=0.5\textheight]{estendido.png}\\
+  \small Com 7 \textit{threads}, $S=$~\SseteE{} \SseteEIC{}, abaixo de 6; depois cresce com $p$, compatível com o desbalanceamento
+\end{frame}
+\fi
+
 \begin{frame}{Frequência e sessões}
   \begin{columns}[T, onlytextwidth]
     \column{0.49\textwidth}

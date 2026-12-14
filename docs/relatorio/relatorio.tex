@@ -31,9 +31,9 @@ repetições foi medido em \nSessoes{} sessões, num total de \nExec{} execuçõ
 O erro da estimativa segue a teoria ($\propto N^{-1/2}$) e não depende do
 paralelismo. Paralelizar só compensa a partir de \Ncompensa{} pontos. Com
 $10^8$ pontos, o \textit{speedup} sobre a versão sequencial chega a \Snuc{}
-com \nucleos{} \textit{threads}; com 8 \textit{threads} cai para \Soito{}, provavelmente por
+\SnucIC{} com \nucleos{} \textit{threads}; com 8 \textit{threads} cai para \Soito{} \SoitoIC, provavelmente por
 desbalanceamento entre núcleos com uma e com duas \textit{threads}, e com
-\logicas{} chega a \Sdoze{}. Um modelo log-log ajustado nos núcleos físicos
+\logicas{} chega a \Sdoze{} \SdozeIC{} (IC95\%). Um modelo log-log ajustado nos núcleos físicos
 prevê bem as configurações intermediárias, mas não o SMT.
 \ifdefined\nPares
 Numa segunda máquina, com outro sistema e outro compilador, o mesmo plano deu o
@@ -199,9 +199,9 @@ Figura~\ref{fig:speedup}, o \textit{speedup}. Com $N=10^4$, todas as
 configurações paralelas são mais lentas que a sequencial: criar e sincronizar
 a equipe custa mais que todo o trabalho. O \textit{speedup}, com o IC inteiro
 acima de 1, só aparece a partir de \Ncompensa{} pontos. Com $10^8$ pontos
-(Tabela~\ref{tab:speedup}), a eficiência vai de \Eum\% com uma \textit{thread}
-a \Enuc\% com \nucleos{}: o laço escala quase linearmente. A paralela com uma
-\textit{thread} difere da sequencial em \custoOmp\%, ou seja, neste ambiente o
+(Tabela~\ref{tab:speedup}), a eficiência vai de \Eum\% \EumIC{} com uma \textit{thread}
+a \Enuc\% \EnucIC{} com \nucleos{}: o laço escala quase linearmente. A paralela com uma
+\textit{thread} difere da sequencial em \custoOmp\% \custoOmpIC, ou seja, neste ambiente o
 OpenMP não tem custo por ponto mensurável.
 
 \begin{figure}[htbp]
@@ -228,14 +228,14 @@ OpenMP não tem custo por ponto mensurável.
 \end{table}
 
 \subsection{Além dos núcleos físicos}
-Com 8 \textit{threads} o \textit{speedup} cai para \Soito{}, abaixo dos \Snuc{}
+Com 8 \textit{threads} o \textit{speedup} cai para \Soito{} \SoitoIC, abaixo dos \Snuc{} \SnucIC{}
 com \nucleos{}. Hipótese, pois o tempo por \textit{thread} não foi medido: com a
 afinidade usada, dois núcleos recebem duas
 \textit{threads} e quatro recebem uma; como \texttt{schedule(static)} dá a
 mesma quantidade de pontos a todas, as quatro \textit{threads} que dividem
 núcleo levam mais tempo que as que têm um núcleo só e atrasam o fim da região paralela. Com
 \logicas{} \textit{threads} todos os núcleos ficam com duas, a carga volta a
-se equilibrar e $S=$~\Sdoze{}: o SMT acrescenta \ganhoSMT\% sobre
+se equilibrar e $S=$~\Sdoze{} \SdozeIC: o SMT acrescenta \ganhoSMT\% \ganhoSMTIC{} sobre
 \nucleos{} \textit{threads}. A segunda \textit{thread} de cada núcleo
 aproveita unidades de execução que a primeira deixa ociosas, mas o
 ganho fica longe de dobrar.
@@ -265,8 +265,8 @@ como independentes.
 O ajuste em $p\in\{1,2,4,6\}$ dá $\beta_N=$~\bN{} e $\beta_p=$~\bp{}
 ($R^2=$~\rDois{}): tempo proporcional a $N$ e quase inversamente proporcional
 a $p$. Nas configurações que o ajuste não viu, o erro médio absoluto da
-predição é de \erroFis\% em 3 e 5 \textit{threads} (\cobFis\% das execuções
-dentro do intervalo de predição de 95\%) e de \erroSMT\% em 8 e 12
+predição é de \erroFis\% (DP \erroFisDP\%) em 3 e 5 \textit{threads} (\cobFis\% das execuções
+dentro do intervalo de predição de 95\%) e de \erroSMT\% (DP \erroSMTDP\%) em 8 e 12
 (\cobSMT\%; Figura~\ref{fig:modelo}). O modelo vale no regime de núcleos
 físicos e não extrapola para o SMT.
 
@@ -287,9 +287,9 @@ fica em aberto, porque a frequência foi lida fora da execução.
 \ifdefined\nPares
 A comparação entre as duas máquinas (Apêndice~\ref{sec:ambientes}) mostra que
 o ambiente pesa tanto quanto o número de \textit{threads}: no \ambB{}, a
-sequencial leva \razaoSeq{} do tempo do \ambA{}, mas o OpenMP com uma
-\textit{thread} custa \custoOmpB\% e o SMT rende \ganhoSMTB\%, contra
-\custoOmpA\% e \ganhoSMTA\% no \ambA.
+sequencial leva \razaoSeq{} \razaoSeqIC{} do tempo do \ambA{}, mas o OpenMP com uma
+\textit{thread} custa \custoOmpB\% \custoOmpBIC{} e o SMT rende \ganhoSMTB\% \ganhoSMTBIC, contra
+\custoOmpA\% \custoOmpIC{} e \ganhoSMTA\% \ganhoSMTIC{} no \ambA{} (IC95\%).
 \fi
 
 \paragraph{Limitações.} Um único gerador. A frequência não foi medida sob
@@ -311,7 +311,7 @@ controladas.
 \begin{itemize}
   \item Abaixo de \Ncompensa{} pontos, a versão sequencial é a mais rápida.
   \item Para $N$ grande, recomenda-se ocupar todos os núcleos por igual: \logicas{}
-  \textit{threads} dão $S=$~\Sdoze{} com $10^8$ pontos e \nucleos{} dão \Snuc{}.
+  \textit{threads} dão $S=$~\Sdoze{} \SdozeIC{} com $10^8$ pontos e \nucleos{} dão \Snuc{} \SnucIC.
   \item Deve-se evitar um número de \textit{threads} entre os núcleos físicos e as
   \textit{threads} lógicas (8 rendem menos que 6). A alternativa é uma divisão
   dinâmica (\texttt{schedule(dynamic)} ou \texttt{guided}), não avaliada aqui.
@@ -383,7 +383,7 @@ sementes se comportam como amostras independentes. Com $10^4$ pontos, uma
 semente isolada pode errar na segunda casa decimal\ifdefined\zPontos{} (a
 execução dos instantâneos dos slides, semente 2026, fica a
 \zPontos$\,\sigma$ de $\pi$)\fi, mas a média das \nSementesPequeno{}
-sementes é \piMedioPequeno.
+sementes é \piMedioPequeno{} $\pm$ \piPequenoIC{} (IC95\%).
 
 \begin{table}[htbp]
   \caption{Estimativa de $\pi$ por $N$, somando versões e sessões: uma semente por execução.}
@@ -401,11 +401,11 @@ compilador mudam juntos, então uma diferença de tempo não se atribui só ao
 sistema operacional. O $M$ foi idêntico em \mIguais{} das \nPares{} execuções
 pareadas: o resultado não depende do ambiente. Com $N=10^8$, a razão mediana
 entre os tempos (\ambB/\ambA) é \razaoAmb{}, e o \textit{speedup} com
-\nucleos{}, 8 e \logicas{} \textit{threads} é \SnucB{}, \SoitoB{} e \SdozeB{}
+\nucleos{}, 8 e \logicas{} \textit{threads} é \SnucB{} \SnucBIC, \SoitoB{} \SoitoBIC{} e \SdozeB{} \SdozeBIC
 (Figura~\ref{fig:ambientes}). No \ambB{} (\compB), a sequencial leva
-\razaoSeq{} do tempo do \ambA{} (\compA), mas a paralela não acompanha: com
-uma \textit{thread}, o OpenMP custa \custoOmpB\% lá e \custoOmpA\% aqui, e o
-SMT rende \ganhoSMTB\% contra \ganhoSMTA\%. Uma explicação compatível com os
+\razaoSeq{} \razaoSeqIC{} do tempo do \ambA{} (\compA), mas a paralela não acompanha: com
+uma \textit{thread}, o OpenMP custa \custoOmpB\% \custoOmpBIC{} lá e \custoOmpA\% \custoOmpIC{} aqui, e o
+SMT rende \ganhoSMTB\% \ganhoSMTBIC{} contra \ganhoSMTA\% \ganhoSMTIC{} (IC95\%). Uma explicação compatível com os
 dados, não testada: com o código mais otimizado, sobram menos unidades ociosas
 para a segunda \textit{thread} de cada núcleo.
 

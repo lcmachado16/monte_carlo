@@ -224,19 +224,24 @@ com σ = `r signif(sqrt(pi * (4 - pi) / sum(res$N)), 2)`.
 ```{r tempo}
 resumo <- res %>% group_by(Versao, N, Threads, Config) %>%
   summarise(n = n(), media = mean(Tempo_Execucao), mediana = median(Tempo_Execucao),
-            dp = sd(Tempo_Execucao), cv_pct = 100 * dp / media, .groups = "drop")
-knitr::kable(resumo %>% arrange(N, Config) %>% select(N, Config, n, media, mediana, dp, cv_pct),
-  digits = c(0, 0, 0, 5, 5, 5, 1), format.args = list(big.mark = ".", decimal.mark = ","),
-  col.names = c("N", "Versão", "n", "Média (s)", "Mediana (s)", "DP (s)", "CV (%)"))
+            dp = sd(Tempo_Execucao), cv_pct = 100 * dp / media, .groups = "drop") %>%
+  mutate(ic = qt(.975, n - 1) * dp / sqrt(n))
+knitr::kable(resumo %>% arrange(N, Config) %>% select(N, Config, n, media, ic, mediana, dp, cv_pct),
+  digits = c(0, 0, 0, 5, 5, 5, 5, 1), format.args = list(big.mark = ".", decimal.mark = ","),
+  col.names = c("N", "Versão", "n", "Média (s)", "± IC95% (s)", "Mediana (s)", "DP (s)", "CV (%)"))
 seq_t <- resumo %>% filter(Versao == "seq")
+omp_t <- resumo %>% filter(Versao == "omp")
 p2 <- ggplot(filter(res, Versao == "omp"), aes(Threads, Tempo_Execucao)) +
+  geom_rect(data = seq_t, aes(xmin = -Inf, xmax = Inf, ymin = media - ic, ymax = media + ic),
+            inherit.aes = FALSE, fill = "#eb6834", alpha = .25) +
   geom_hline(data = seq_t, aes(yintercept = media), linetype = "dashed", colour = "#eb6834") +
-  geom_point(colour = "#2a78d6", size = 1.6, alpha = .5) +
-  stat_summary(fun = mean, geom = "line", colour = "grey35", linewidth = .6) +
+  geom_point(colour = "#2a78d6", size = 1.6, alpha = .35) +
+  geom_line(data = omp_t, aes(y = media), colour = "grey35", linewidth = .6) +
+  geom_errorbar(data = omp_t, aes(y = media, ymin = media - ic, ymax = media + ic), width = .5, colour = "grey20") +
   facet_wrap(~N, scales = "free_y", labeller = lab_N) +
   scale_x_continuous(breaks = sort(unique(res$Threads))) +
   scale_y_continuous(limits = c(0, NA), expand = expansion(mult = c(0, .05))) +
-  labs(x = "Threads", y = "Tempo (s)", caption = "Tracejado: média da versão sequencial.")
+  labs(x = "Threads", y = "Tempo (s)", caption = "Pontos: execuções. Barras: média e IC95%. Tracejado e faixa: sequencial, média e IC95%.")
 p2; salva(p2, "tempo_vs_threads.png")
 ```
 
@@ -356,12 +361,14 @@ mostra quanto um IC calculado só com as execuções de uma sessão subestima a 
 ```{r sessoes}
 ses <- res %>% filter(N == max(N)) %>% group_by(Config, Sessao) %>%
   summarise(media = mean(Tempo_Execucao), n = n(), dp = sd(Tempo_Execucao), .groups = "drop")
+ses <- ses %>% mutate(ic = qt(.975, n - 1) * dp / sqrt(n))
 p7 <- ggplot(ses, aes(Config, media, colour = Sessao)) +
+  geom_errorbar(aes(ymin = media - ic, ymax = media + ic), width = .3, position = position_dodge(width = .5)) +
   geom_point(size = 2.2, position = position_dodge(width = .5)) +
   scale_y_continuous(limits = c(0, NA), expand = expansion(mult = c(0, .05))) +
   scale_colour_manual(values = unname(pal)) +
   labs(x = "Versão", y = "Tempo médio (s)", colour = "Sessão",
-       caption = sprintf("N = %s; um ponto por sessão.", format(max(res$N), big.mark = ".")))
+       caption = sprintf("N = %s; média e IC95%% de cada sessão.", format(max(res$N), big.mark = ".")))
 p7; salva(p7, "sessoes.png")
 ```
 
@@ -527,6 +534,10 @@ rB <- resumo2 %>% filter(N == max(N))
 tseqB <- rB$media[rB$Versao == "seq"]
 custoA <- 100 * (r1$custo[r1$N == max(r1$N)] - 1)
 custoB <- 100 * (rB$media[rB$Versao == "omp" & rB$Threads == 1] / tseqB - 1)
+ic_r <- function(a, b) with(list(a = a, b = b), razao(a$media, a$dp, a$n, b$media, b$dp, b$n))
+pB <- function(v, p) rB[rB$Versao == v & rB$Threads == p, ]
+cB <- ic_r(pB("omp", 1), pB("seq", 1)); gB <- ic_r(pB("omp", nuc), pB("omp", logicas))
+sq <- cmp[cmp$Versao == "seq" & cmp$N == max(cmp$N), ]
 s2max <- filter(sp2, N == max(N)); s1max <- filter(sp, N == max(N))
 ganhoA <- 100 * (s1max$S[s1max$Threads == logicas] / s1max$S[s1max$Threads == nuc] - 1)
 ganhoB <- 100 * (s2max$S[s2max$Threads == logicas] / s2max$S[s2max$Threads == nuc] - 1)
@@ -551,6 +562,7 @@ p9; salva(p9, "ambientes.png")
 ```{r exporta}
 br <- function(x, d = 2) formatC(unname(x), format = "f", digits = d, decimal.mark = ",")
 sinal <- function(x) paste0(ifelse(x > 0, "+", ""), br(x, 1))
+icS <- function(p) with(s_max[s_max$Threads == p, ], sprintf("[%s; %s]", br(inf), br(sup)))
 tex <- function(x) gsub("~", "\\\\textasciitilde{}", gsub("([_%&#$])", "\\\\\\1", x))
 nmax <- max(res$N); s_max <- filter(sp, N == nmax)
 num <- c(
@@ -564,6 +576,14 @@ num <- c(
   inclinacao = br(coef(m_err)[2], 3), zMedia = br(mean(res$z)), zDP = br(sd(res$z)),
   Smax = br(max(s_max$S)), pSmax = s_max$Threads[which.max(s_max$S)],
   Snuc = br(s_max$S[s_max$Threads == nuc]), Enuc = br(100 * s_max$E[s_max$Threads == nuc], 0),
+  SnucIC = icS(nuc), SoitoIC = icS(8), SdozeIC = icS(logicas),
+  EnucIC = with(s_max[s_max$Threads == nuc, ], sprintf("[%s; %s]", br(100 * inf / nuc, 0), br(100 * sup / nuc, 0))),
+  EumIC = with(s_max[s_max$Threads == 1, ], sprintf("[%s; %s]", br(100 * inf, 0), br(100 * sup, 0))),
+  custoOmpIC = with(r1[r1$N == nmax, ], sprintf("[%s; %s]", sinal(100 * (c_inf - 1)), sinal(100 * (c_sup - 1)))),
+  ganhoSMTIC = with(smt[smt$N == nmax, ], sprintf("[%s; %s]", br(100 * (1 / s_sup - 1), 1), br(100 * (1 / s_inf - 1), 1))),
+  piPequenoIC = br(sem$ic[1], 4),
+  erroFisDP = br(sd(abs(gr$erro_pct[gr$Grupo == grupos[2]])), 1),
+  erroSMTDP = br(sd(abs(gr$erro_pct[gr$Grupo == grupos[3]])), 1),
   Soito = br(s_max$S[s_max$Threads == 8]), Sdoze = br(s_max$S[s_max$Threads == logicas]),
   Eum = br(100 * s_max$E[s_max$Threads == 1], 0), Tseq = br(base$m0[base$N == nmax], 2),
   rOito = formatC(s_max$S[s_max$Threads == nuc] / s_max$S[s_max$Threads == 8], format = "f", digits = 3, decimal.mark = "."),
@@ -595,6 +615,11 @@ if (tem_outro) {
     nrow(pares), sum(pares$M == pares$M.2), tex(n1), tex(n2), br(median(cmp$r[cmp$N == max(cmp$N)])),
     br(s2$S[s2$Threads == nuc]), br(s2$S[s2$Threads == 8]), br(s2$S[s2$Threads == logicas]),
     br(tseqB / tseqA), sinal(custoA), sinal(custoB), br(ganhoA, 1), br(ganhoB, 1), compA, compB)
+  icS2 <- function(p) with(s2[s2$Threads == p, ], sprintf("[%s; %s]", br(inf), br(sup)))
+  num[c("SnucBIC", "SoitoBIC", "SdozeBIC")] <- c(icS2(nuc), icS2(8), icS2(logicas))
+  num["razaoSeqIC"] <- sprintf("[%s; %s]", br(sq$inf, 3), br(sq$sup, 3))
+  num["custoOmpBIC"] <- sprintf("[%s; %s]", sinal(100 * (cB$inf - 1)), sinal(100 * (cB$sup - 1)))
+  num["ganhoSMTBIC"] <- sprintf("[%s; %s]", br(100 * (gB$inf - 1), 1), br(100 * (gB$sup - 1), 1))
 }
 writeLines(knitr::kable(sem %>% transmute(N = format(N, big.mark = "."), n,
                                           media = sprintf("%s $\\pm$ %s", br(media, 5), br(ic, 5)),
@@ -604,11 +629,11 @@ writeLines(knitr::kable(sem %>% transmute(N = format(N, big.mark = "."), n,
                                       "DP obs.", "$\\sigma(N)$", "$|z|\\leq2$ (\\%)")),
            "docs/figuras/tab_sementes.tex")
 writeLines(sprintf("\\newcommand{\\%s}{%s}", names(num), num), "docs/figuras/numeros.tex")
-tab <- s_max %>% transmute(p = Threads, T = br(media, 3), S = sprintf("%s [%s; %s]", br(S), br(inf), br(sup)),
+tab <- s_max %>% transmute(p = Threads, T = paste(br(media, 3), "$\\pm$", br(dp, 3)), S = sprintf("%s [%s; %s]", br(S), br(inf), br(sup)),
                            E = br(E)) %>%
-  rbind(tibble(p = "seq", T = br(base$m0[base$N == nmax], 3), S = "1", E = "--"), .)
+  rbind(tibble(p = "seq", T = paste(br(base$m0[base$N == nmax], 3), "$\\pm$", br(base$dp0[base$N == nmax], 3)), S = "1", E = "--"), .)
 writeLines(knitr::kable(tab, format = "latex", booktabs = TRUE, align = "rrcr",
-                        col.names = c("$p$", "$T$ (s)", "$S$ [IC95\\%]", "$E$"), escape = FALSE, linesep = ""),
+                        col.names = c("$p$", "$T \\pm$ DP (s)", "$S$ [IC95\\%]", "$E$"), escape = FALSE, linesep = ""),
            "docs/figuras/tab_speedup.tex")
 num
 ```

@@ -174,7 +174,7 @@ qui <- sapply(c("X", "Y"), function(v) chisq.test(table(cut(pts[[v]], seq(-1, 1,
                                                             include.lowest = TRUE)))$p.value)
 ```
 
-`r if (file.exists("dados/pontos.csv")) paste0("Teste χ² de uniformidade (", classes, " classes): p = ", round(qui[["X"]], 3), " para x e ", round(qui[["Y"]], 3), " para y. Com um único sorteio, p abaixo de 0,05 aparece em 1 de cada 20 casos; a verificação que reúne todas as execuções é a do z (seção 5). Esta execução dá π̂ = ", format(round(4 * mean(pts$Dentro), 4), nsmall = 4), ", a ", round((4 * mean(pts$Dentro) - pi) / sqrt(pi * (4 - pi) / nrow(pts)), 1), " σ de π: com 10⁴ pontos, só a primeira casa decimal é confiável.") else "Sem dados/pontos.csv: os gráficos dos pontos exigem make pontos."`
+`r if (file.exists("dados/pontos.csv")) { paste0("Teste χ² de uniformidade (", classes, " classes): p = ", round(qui[["X"]], 3), " para x e ", round(qui[["Y"]], 3), " para y. Com um único sorteio, p abaixo de 0,05 aparece em 1 de cada 20 casos; a verificação que reúne todas as execuções é a do z (seção 5). Esta execução dá π̂ = ", format(round(4 * mean(pts$Dentro), 4), nsmall = 4), ", a ", round((4 * mean(pts$Dentro) - pi) / sqrt(pi * (4 - pi) / nrow(pts)), 1), " σ de π: com 10⁴ pontos, só a primeira casa decimal é confiável.") } else { "Sem dados/pontos.csv: os gráficos dos pontos exigem make pontos." }`
 
 ## 5. Precisão de π̂
 
@@ -384,7 +384,7 @@ knitr::kable(ic %>% select(Config, media, ingenuo, entre, razao), digits = c(0, 
                            "Largura IC95% (médias das sessões)", "Razão"))
 ```
 
-`r if (exists("ic")) paste0("A razão mediana entre as larguras é ", round(median(ic$razao), 1), ": acima de 1, as execuções de uma mesma sessão subestimam a incerteza, e a comparação entre configurações deve usar as médias das sessões.") else ""`
+`r if (exists("ic")) { paste0("A razão mediana entre as larguras é ", round(median(ic$razao), 1), ": acima de 1, as execuções de uma mesma sessão subestimam a incerteza, e a comparação entre configurações deve usar as médias das sessões.") } else { "" }`
 
 ### 6.5 Controle experimental: deriva temporal
 
@@ -476,7 +476,10 @@ sem <- res %>% group_by(N) %>%
 knitr::kable(sem %>% transmute(N = format(N, big.mark = "."), n, media = format(round(media, 5), nsmall = 5),
                                ic = signif(ic, 2), dp = signif(dp, 2), sigma = signif(sigma, 2), dentro = round(dentro)),
              col.names = c("N", "Sementes", "Média de π̂", "± IC95%", "DP observado", "σ teórico", "Dentro de ±2σ (%)"))
-z_pts <- if (exists("pts")) (4 * mean(pts$Dentro) - pi) / sqrt(pi * (4 - pi) / nrow(pts)) else NA
+z_pts <- NA
+if (exists("pts")) {
+  z_pts <- (4 * mean(pts$Dentro) - pi) / sqrt(pi * (4 - pi) / nrow(pts))
+}
 p_sem <- ggplot(res, aes(factor(N), z)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -2, ymax = 2, fill = "#cfe1f7", alpha = .6) +
   geom_hline(yintercept = 0, colour = "grey40") +
@@ -485,10 +488,15 @@ p_sem <- ggplot(res, aes(factor(N), z)) +
   scale_x_discrete(labels = function(x) format(as.numeric(x), big.mark = ".")) +
   labs(x = "N (pontos)", y = "z = (π̂ − π) / σ(N)",
        caption = "Um ponto por semente; faixa: ±2σ; losango: média por N.")
-x_pts <- if (exists("pts")) match(nrow(pts), sort(unique(res$N))) else NA
-if (!is.na(z_pts) && !is.na(x_pts)) p_sem <- p_sem +
-  annotate("point", x = x_pts, y = z_pts, colour = "#eb6834", size = 3) +
-  annotate("text", x = x_pts + .25, y = z_pts, label = "instantâneos (semente 2026)", hjust = 0, size = 3.2, colour = "#eb6834")
+x_pts <- NA
+if (exists("pts")) {
+  x_pts <- match(nrow(pts), sort(unique(res$N)))
+}
+if (!is.na(z_pts) && !is.na(x_pts)) {
+  p_sem <- p_sem +
+    annotate("point", x = x_pts, y = z_pts, colour = "#eb6834", size = 3) +
+    annotate("text", x = x_pts + .25, y = z_pts, label = "instantâneos (semente 2026)", hjust = 0, size = 3.2, colour = "#eb6834")
+}
 p_sem; salva(p_sem, "sementes.png")
 ```
 
@@ -501,17 +509,22 @@ casa decimal, mas a média das `r sem$n[1]` sementes é `r format(round(sem$medi
 
 ```{r ambientes-le, include=FALSE}
 raiz2 <- setdiff(unique(dirname(dirname(Sys.glob("dados/*/S*/output_resultados.csv")))), raiz)[1]
-outro <- if (is.na(raiz2)) character(0) else sort(basename(dirname(Sys.glob(file.path(raiz2, "S*/output_resultados.csv")))))
+outro <- character(0)
+if (!is.na(raiz2)) {
+  outro <- sort(basename(dirname(Sys.glob(file.path(raiz2, "S*/output_resultados.csv")))))
+}
 tem_outro <- length(outro) > 0
 ```
 
-`r if (!tem_outro) "Sem dados de um segundo ambiente em dados/." else paste0("O mesmo plano, com as mesmas sementes, foi medido numa segunda máquina com a mesma configuração (", raiz2, "/). Sistema, kernel e compilador mudam juntos: uma diferença de tempo não se atribui a um fator só.")`
+`r if (!tem_outro) { "Sem dados de um segundo ambiente em dados/." } else { paste0("O mesmo plano, com as mesmas sementes, foi medido numa segunda máquina com a mesma configuração (", raiz2, "/). Sistema, kernel e compilador mudam juntos: uma diferença de tempo não se atribui a um fator só.") }`
 
 ```{r ambientes, eval=tem_outro}
 l2 <- readLines(file.path(raiz2, outro[1], "ambiente.txt"))
 amb2 <- setNames(sub("^[^=]*=", "", l2), sub("=.*$", "", l2))
 n1 <- sub(" .*", "", amb[[1]][["SO"]]); n2 <- sub(" .*", "", amb2[["SO"]])
-if (n1 == n2) n2 <- paste(n2, "(2ª máquina)")
+if (n1 == n2) {
+  n2 <- paste(n2, "(2ª máquina)")
+}
 itens2 <- c("CPU_MODELO", "SO", "KERNEL", "COMPILADOR", "GOVERNOR", "ENERGIA")
 knitr::kable(data.frame(itens2, unname(amb[[1]][itens2]), unname(amb2[itens2])), col.names = c("Item", n1, n2))
 res2 <- bind_rows(lapply(outro, function(k)
@@ -554,7 +567,7 @@ p9 <- ggplot(ambs, aes(Threads, S, colour = Ambiente, fill = Ambiente)) + marca 
 p9; salva(p9, "ambientes.png")
 ```
 
-`r if (tem_outro) paste0("O M foi idêntico em ", sum(pares$M == pares$M.2), " das ", nrow(pares), " execuções pareadas. Com N = ", format(max(cmp$N), big.mark = "."), ", a razão mediana entre os tempos (", n2, "/", n1, ") é ", round(median(cmp$r[cmp$N == max(cmp$N)]), 2), ". No ", n2, " (", compB, "), a sequencial leva ", round(tseqB / tseqA, 2), " do tempo do ", n1, " (", compA, "), mas a paralela não acompanha: com 1 thread, o OpenMP custa ", round(custoB, 1), "% lá e ", round(custoA, 1), "% aqui. O SMT rende ", round(ganhoA, 1), "% no ", n1, " e ", round(ganhoB, 1), "% no ", n2, ". Uma explicação compatível com os dados, não testada aqui: com o código mais otimizado, sobram menos unidades de execução ociosas para a segunda thread de cada núcleo.") else ""`
+`r if (tem_outro) { paste0("O M foi idêntico em ", sum(pares$M == pares$M.2), " das ", nrow(pares), " execuções pareadas. Com N = ", format(max(cmp$N), big.mark = "."), ", a razão mediana entre os tempos (", n2, "/", n1, ") é ", round(median(cmp$r[cmp$N == max(cmp$N)]), 2), ". No ", n2, " (", compB, "), a sequencial leva ", round(tseqB / tseqA, 2), " do tempo do ", n1, " (", compA, "), mas a paralela não acompanha: com 1 thread, o OpenMP custa ", round(custoB, 1), "% lá e ", round(custoA, 1), "% aqui. O SMT rende ", round(ganhoA, 1), "% no ", n1, " e ", round(ganhoB, 1), "% no ", n2, ". Uma explicação compatível com os dados, não testada aqui: com o código mais otimizado, sobram menos unidades de execução ociosas para a segunda thread de cada núcleo.") } else { "" }`
 
 ## Números e tabelas para o relatório e os slides
 
@@ -605,8 +618,12 @@ num <- c(
   cobFis = br(100 * mean(gr$dentro[gr$Grupo == grupos[2]]), 0),
   cobSMT = br(100 * mean(gr$dentro[gr$Grupo == grupos[3]]), 0)
 )
-if (exists("ic")) num["razaoIC"] <- br(median(ic$razao), 1)
-if (!is.na(z_pts)) num["zPontos"] <- br(abs(z_pts), 1)
+if (exists("ic")) {
+  num["razaoIC"] <- br(median(ic$razao), 1)
+}
+if (!is.na(z_pts)) {
+  num["zPontos"] <- br(abs(z_pts), 1)
+}
 if (tem_outro) {
   s2 <- filter(sp2, N == max(N))
   num[c("nPares", "mIguais", "ambA", "ambB", "razaoAmb", "SnucB", "SoitoB", "SdozeB",

@@ -68,8 +68,12 @@ int main(int argc, char* argv[]) {
         #pragma omp for schedule(static)   // explicito: M depende do particionamento
         for (long long i = 0; i < N; ++i) {
             double x = dist(rng), y = dist(rng);
-            if (x * x + y * y <= 1.0) M++;
-            if (grava) pontos[tid].push_back({i, x, y});
+            if (x * x + y * y <= 1.0) {
+                M++;
+            }
+            if (grava) {
+                pontos[tid].push_back({i, x, y});
+            }
         }
     }
     double tempo = chrono::duration<double>(chrono::steady_clock::now() - t0).count();
@@ -77,10 +81,12 @@ int main(int argc, char* argv[]) {
     if (grava) {
         ofstream f(arq_pontos);
         f << "Thread,Indice,X,Y,Dentro\n" << setprecision(10);
-        for (size_t t = 0; t < pontos.size(); ++t)
-            for (const Ponto& q : pontos[t])
+        for (size_t t = 0; t < pontos.size(); ++t) {
+            for (const Ponto& q : pontos[t]) {
                 f << t << "," << q.i << "," << q.x << "," << q.y << ","
                   << (q.x * q.x + q.y * q.y <= 1.0) << "\n";
+            }
+        }
     }
 
     double pi_est = 4.0 * (double)M / (double)N;

@@ -137,7 +137,7 @@ p_ht; salva(p_ht, "hist_tempo.png")
 atipicas <- res %>% filter(T_rel > 1.5 | T_rel < 0.67)
 ```
 
-Execuções com tempo acima de 1,5 vez ou abaixo de 0,67 vez a mediana da sua configuração (mantidas nas médias):
+Execuções com tempo muito acima ou abaixo da mediana da sua configuração:
 **`r nrow(atipicas)`** de `r nrow(res)`.
 
 ```{r pontos, fig.height=4.6, eval=file.exists("dados/pontos.csv")}
@@ -454,7 +454,7 @@ núcleos físicos e não extrapola para o SMT, coerente com o desbalanceamento d
 
 ## 9. Limitações
 
-- Análise principal em uma única máquina (a segunda entra só no apêndice B) e um único gerador (`mt19937`).
+- Uma máquina na análise principal e um único gerador (`mt19937`).
 - A frequência é lida antes de cada execução, não durante.
 - O modelo e os IC do speedup tratam as execuções de uma sessão como independentes; a §6.4 mostra quanto isso estreita os intervalos.
 

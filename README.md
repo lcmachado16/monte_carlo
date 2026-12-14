@@ -1,6 +1,6 @@
 # Monte Carlo com OpenMP
 
-Trabalho final de Análise de Desempenho (CMP223), etapa 3. Mede-se o tempo de uma estimativa de $\pi$ por Monte Carlo, em C++ com OpenMP, variando o número de pontos $N$ e o número de *threads* $p$.
+Trabalho final de Análise de Desempenho (CMP223), etapa 3. O objetivo é medir como o tempo de uma estimativa de $\pi$ por Monte Carlo, em C++ com OpenMP, varia com o número de pontos $N$ e o número de *threads* $p$.
 
 ## Arquivos para avaliação
 

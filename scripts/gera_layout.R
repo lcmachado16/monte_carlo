@@ -4,8 +4,8 @@ options(scipen = 999)          # evita 1e+09 no CSV (stoll() do C++)
 
 SESSAO <- as.integer(Sys.getenv("SESSAO", "1"))
 SEED_DOE <- 20260809
-n_pontos <- 10^(4:8)
-n_threads <- c(1, 2, 3, 4, 5, 6, 8, 12)   # 1 a 6 nucleos fisicos; 8 e 12 com SMT
+n_pontos <- 10^(4:9)
+n_threads <- 1:50
 k_repeticoes <- 1:10
 
 set.seed(SEED_DOE + SESSAO)

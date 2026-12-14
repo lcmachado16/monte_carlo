@@ -353,7 +353,7 @@ ociosa, não sob carga. Uma queda de frequência com mais núcleos ativos aparec
 cai devagar até `r nuc` threads (6.2), mas estes dados não a separam de outros efeitos; medir durante a
 execução (`perf stat`, `turbostat`) fica como trabalho futuro.
 
-### 6.4 Sessões (aula 22)
+### 6.4 Sessões
 
 Execuções seguidas na mesma sessão compartilham o estado da máquina; a variação entre sessões
 mostra quanto um IC calculado só com as execuções de uma sessão subestima a incerteza.
@@ -403,7 +403,7 @@ p5; salva(p5, "deriva.png")
 knitr::kable(rho, digits = 2, col.names = c("Sessão", "Spearman (ordem × tempo relativo)"))
 ```
 
-## 7. Modelo de desempenho (aulas 24 e 28)
+## 7. Modelo de desempenho
 
 Para N ≥ 10⁶, onde o custo fixo já não domina, a versão paralela segue o modelo
 log T = β₀ + β_N log N + β_p log p. No caso ideal, β_N = 1 (tempo proporcional a N) e β_p = −1

@@ -316,17 +316,16 @@ custo <- function(n) 100 * (r1$custo[r1$N == n] - 1)
   N = `r format(min(sp$N[sp$inf > 1]), big.mark = ".")`.
 - *Até os núcleos físicos.* Para N = `r format(nmax, big.mark = ".")`, a eficiência vai de
   `r f2(E_(nmax, 1))` (1 thread) a `r f2(E_(nmax, nuc))` (`r nuc` threads): o laço escala quase
-  linearmente. O teto não é 1 porque a paralela com 1 thread já é `r f2(custo(nmax), 0)`% mais lenta
-  que a sequencial. Essa razão é praticamente a mesma de 10⁶ a 10⁸, então é um custo por ponto do código
-  gerado dentro da região paralela, e não da criação das threads.
+  linearmente. A paralela com 1 thread difere da sequencial em `r f2(custo(nmax), 1)`%: aqui o OpenMP
+  não tem custo por ponto mensurável (no apêndice B, com outro compilador, tem).
 - *Além dos núcleos físicos (hipótese a): confirmada, com um efeito não previsto.* Com 8 threads o
   speedup cai para `r f2(S_(nmax, 8))`, abaixo dos `r f2(S_(nmax, nuc))` com `r nuc`. Com
   `OMP_PLACES=cores`, dois núcleos recebem duas threads cada; como `schedule(static)` dá a mesma
-  quantidade de pontos a todas, essas quatro threads levam quase o dobro do tempo e atrasam o fim da
+  quantidade de pontos a todas, essas quatro threads levam mais tempo que as que têm um núcleo só e atrasam o fim da
   região paralela. Com `r logicas` threads todos os núcleos ficam com duas, a carga volta a se equilibrar
-  e S = `r f2(S_(nmax, logicas))`: o SMT acrescenta só
-  `r f2(100 * (S_(nmax, logicas) / S_(nmax, nuc) - 1), 0)`% sobre `r nuc` threads, porque as duas
-  threads de um núcleo disputam as mesmas unidades de execução.
+  e S = `r f2(S_(nmax, logicas))`: o SMT acrescenta
+  `r f2(100 * (S_(nmax, logicas) / S_(nmax, nuc) - 1), 0)`% sobre `r nuc` threads. A segunda thread de
+  cada núcleo aproveita unidades de execução que a primeira deixa ociosas, mas o ganho fica longe de dobrar.
 
 ### 6.3 Frequência do processador
 
@@ -430,8 +429,8 @@ par(mfrow = c(1, 2)); plot(m, which = 1:2)
 ef <- function(g) f2(mean(abs(gr$erro_pct[gr$Grupo == g])), 0)
 ```
 
-β_N = `r f2(coef(m)[2], 3)`: o tempo é proporcional a N. β_p = `r f2(coef(m)[3], 3)`: perto de −1, com o
-mesmo teto de eficiência visto em 6.2. Nos p que o ajuste não viu, o erro médio absoluto é de
+β_N = `r f2(coef(m)[2], 3)`: o tempo é proporcional a N. β_p = `r f2(coef(m)[3], 3)`: perto de −1, speedup
+quase linear até os núcleos físicos. Nos p que o ajuste não viu, o erro médio absoluto é de
 `r ef(grupos[2])`% em 3 e 5 threads e de `r ef(grupos[3])`% em 8 e 12: o modelo vale no regime de
 núcleos físicos e não extrapola para o SMT, coerente com o desbalanceamento de 6.2.
 
@@ -521,6 +520,16 @@ knitr::kable(cmp %>% filter(N == max(N)) %>% arrange(Config) %>% select(Config, 
 sp2 <- resumo2 %>% filter(Versao == "omp") %>%
   left_join(resumo2 %>% filter(Versao == "seq") %>% select(N, m0 = media, dp0 = dp, n0 = n), by = "N") %>%
   mutate(razao(m0, dp0, n0, media, dp, n)) %>% rename(S = r)
+tseqA <- base$m0[base$N == max(base$N)]
+rB <- resumo2 %>% filter(N == max(N))
+tseqB <- rB$media[rB$Versao == "seq"]
+custoA <- 100 * (r1$custo[r1$N == max(r1$N)] - 1)
+custoB <- 100 * (rB$media[rB$Versao == "omp" & rB$Threads == 1] / tseqB - 1)
+s2max <- filter(sp2, N == max(N)); s1max <- filter(sp, N == max(N))
+ganhoA <- 100 * (s1max$S[s1max$Threads == logicas] / s1max$S[s1max$Threads == nuc] - 1)
+ganhoB <- 100 * (s2max$S[s2max$Threads == logicas] / s2max$S[s2max$Threads == nuc] - 1)
+gcc <- function(a) sub(".* ([0-9]+)\\.[0-9]+\\.[0-9]+.*", "GCC \\1", a[["COMPILADOR"]])
+compA <- gcc(amb[[1]]); compB <- gcc(amb2)
 ambs <- bind_rows(mutate(sp, Ambiente = n1), mutate(sp2, Ambiente = n2)) %>% filter(N == max(N))
 p9 <- ggplot(ambs, aes(Threads, S, colour = Ambiente, fill = Ambiente)) + marca +
   geom_abline(slope = 1, intercept = 0, linetype = "dotted", colour = "grey40") +
@@ -533,7 +542,7 @@ p9 <- ggplot(ambs, aes(Threads, S, colour = Ambiente, fill = Ambiente)) + marca 
 p9; salva(p9, "ambientes.png")
 ```
 
-`r if (tem_outro) paste0("O M foi idêntico em ", sum(pares$M == pares$M.2), " das ", nrow(pares), " execuções pareadas. Com N = ", format(max(cmp$N), big.mark = "."), ", a razão mediana entre os tempos (", n2, "/", n1, ") é ", round(median(cmp$r[cmp$N == max(cmp$N)]), 2), ".") else ""`
+`r if (tem_outro) paste0("O M foi idêntico em ", sum(pares$M == pares$M.2), " das ", nrow(pares), " execuções pareadas. Com N = ", format(max(cmp$N), big.mark = "."), ", a razão mediana entre os tempos (", n2, "/", n1, ") é ", round(median(cmp$r[cmp$N == max(cmp$N)]), 2), ". No ", n2, " (", compB, "), a sequencial leva ", round(tseqB / tseqA, 2), " do tempo do ", n1, " (", compA, "), mas a paralela não acompanha: com 1 thread, o OpenMP custa ", round(custoB), "% lá e ", round(custoA), "% aqui. O SMT rende ", round(ganhoA), "% no ", n1, " e ", round(ganhoB), "% no ", n2, ". Uma explicação compatível com os dados, não testada aqui: com o código mais otimizado, sobram menos unidades de execução ociosas para a segunda thread de cada núcleo.") else ""`
 
 ## Números e tabelas para o relatório e os slides
 
@@ -578,9 +587,11 @@ if (exists("ic")) num["razaoIC"] <- br(median(ic$razao), 1)
 if (!is.na(z_pts)) num["zPontos"] <- br(abs(z_pts), 1)
 if (tem_outro) {
   s2 <- filter(sp2, N == max(N))
-  num[c("nPares", "mIguais", "ambA", "ambB", "razaoAmb", "SnucB", "SoitoB", "SdozeB")] <- c(
+  num[c("nPares", "mIguais", "ambA", "ambB", "razaoAmb", "SnucB", "SoitoB", "SdozeB",
+        "razaoSeq", "custoOmpA", "custoOmpB", "ganhoSMTA", "ganhoSMTB", "compA", "compB")] <- c(
     nrow(pares), sum(pares$M == pares$M.2), tex(n1), tex(n2), br(median(cmp$r[cmp$N == max(cmp$N)])),
-    br(s2$S[s2$Threads == nuc]), br(s2$S[s2$Threads == 8]), br(s2$S[s2$Threads == logicas]))
+    br(s2$S[s2$Threads == nuc]), br(s2$S[s2$Threads == 8]), br(s2$S[s2$Threads == logicas]),
+    br(tseqB / tseqA), br(custoA, 0), br(custoB, 0), br(ganhoA, 0), br(ganhoB, 0), compA, compB)
 }
 writeLines(knitr::kable(sem %>% transmute(N = format(N, big.mark = "."), n,
                                           media = sprintf("%s $\\pm$ %s", br(media, 5), br(ic, 5)),

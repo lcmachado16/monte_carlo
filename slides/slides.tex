@@ -137,7 +137,7 @@
   \vspace{0.4em}
   \begin{itemize}
     \item Compensa a partir de \Ncompensa{} pontos (IC acima de 1)
-    \item Eficiência de \Eum\% já com 1 \textit{thread}: o OpenMP custa \alert{\custoOmp\%}
+    \item Eficiência de \Eum\% com 1 \textit{thread} e \Enuc\% com \nucleos: escala quase linear
   \end{itemize}
 \end{frame}
 
@@ -171,7 +171,7 @@
       \begin{itemize}
         \item<1-> $p=6$: uma \textit{thread} por núcleo, $S=$~\Snuc
         \item<2-> $p=8$: dois núcleos com duas \textit{threads}; \texttt{static} dá a mesma carga a todas e esses atrasam o fim: $S=$~\Soito
-        \item<3-> $p=12$: todos com duas, carga equilibrada: $S=$~\Sdoze{}, só \ganhoSMT\% acima de 6
+        \item<3-> $p=12$: todos com duas, carga equilibrada: $S=$~\Sdoze{}, \ganhoSMT\% acima de 6
       \end{itemize}
   \end{columns}
   \vspace{0.3em}
@@ -203,6 +203,25 @@
   \end{columns}
 \end{frame}
 
+\ifdefined\nPares
+\begin{frame}{Duas máquinas iguais, dois compiladores}{Mesmo plano e mesmas sementes: \ambA{} (\compA) e \ambB{} (\compB)}
+  \begin{columns}[c, onlytextwidth]
+    \column{0.58\textwidth}
+      \includegraphics[width=\linewidth]{ambientes.png}
+    \column{0.38\textwidth}
+      \small
+      \begin{itemize}
+        \item $M$ idêntico: \mIguais{} de \nPares
+        \item Sequencial no \ambB: \razaoSeq{} do tempo
+        \item OpenMP, 1 \textit{thread}: \custoOmpA\% $\to$ \alert{\custoOmpB\%}
+        \item SMT: \ganhoSMTA\% $\to$ \alert{\ganhoSMTB\%}
+      \end{itemize}
+  \end{columns}
+  \vspace{0.3em}
+  \centering\scriptsize Máquina, \textit{kernel} e compilador mudam juntos
+\end{frame}
+\fi
+
 % =====================================================================
 \section{Conclusões}
 
@@ -211,8 +230,8 @@
     \item (c) confirmada: abaixo de \Ncompensa{} pontos, use a versão sequencial
     \item (a) confirmada, com um efeito não previsto: 8 \textit{threads} perdem para 6 por \textbf{desbalanceamento}
     \item (b) em aberto: frequência precisa ser medida durante a execução
-    \item Para $N$ grande: uma \textit{thread} por núcleo físico; se usar SMT, ocupe todos os núcleos por igual
-    \item Próximo ganho: o custo de \custoOmp\% do OpenMP com 1 \textit{thread}
+    \item Para $N$ grande: todos os núcleos por igual, \logicas{} \textit{threads} ($S=$~\Sdoze)
+    \ifdefined\nPares\item O compilador pesa tanto quanto as \textit{threads}: meça no ambiente de uso\fi
   \end{itemize}
 \end{frame}
 
@@ -230,7 +249,7 @@
       \begin{itemize}\small
         \item Validar a saída antes de medir o tempo
         \item Repetições seguidas não são réplicas
-        \item Medir a sequencial de verdade: o OpenMP tem custo
+        \item O custo do OpenMP e o ganho do SMT dependem do compilador
         \item Afinidade e divisão estática interagem
       \end{itemize}
   \end{columns}
@@ -257,19 +276,5 @@
   \small O IC da média contém $\pi$ em \nNcobre{} dos \nN{} valores de $N$; o DP observado acompanha $\sigma(N)$
 \end{frame}
 
-\ifdefined\nPares
-\begin{frame}{Comparação entre ambientes}{Mesma configuração, mesmo plano e mesmas sementes: \ambA{} e \ambB}
-  \begin{columns}[c, onlytextwidth]
-    \column{0.60\textwidth}
-      \includegraphics[width=\linewidth]{ambientes.png}
-    \column{0.36\textwidth}
-      \begin{itemize}
-        \item $M$ idêntico em \mIguais{} de \nPares{} execuções
-        \item Tempo \ambB/\ambA{} com $N=10^8$: \razaoAmb{} (mediana)
-        \item Máquina, \textit{kernel} e compilador mudam juntos
-      \end{itemize}
-  \end{columns}
-\end{frame}
-\fi
 
 \end{document}

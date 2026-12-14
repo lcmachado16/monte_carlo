@@ -569,6 +569,81 @@ p9; salva(p9, "ambientes.png")
 
 `r if (tem_outro) { paste0("O M foi idêntico em ", sum(pares$M == pares$M.2), " das ", nrow(pares), " execuções pareadas. Com N = ", format(max(cmp$N), big.mark = "."), ", a razão mediana entre os tempos (", n2, "/", n1, ") é ", round(median(cmp$r[cmp$N == max(cmp$N)]), 2), ". No ", n2, " (", compB, "), a sequencial leva ", round(tseqB / tseqA, 2), " do tempo do ", n1, " (", compA, "), mas a paralela não acompanha: com 1 thread, o OpenMP custa ", round(custoB, 1), "% lá e ", round(custoA, 1), "% aqui. O SMT rende ", round(ganhoA, 1), "% no ", n1, " e ", round(ganhoB, 1), "% no ", n2, ". Uma explicação compatível com os dados, não testada aqui: com o código mais otimizado, sobram menos unidades de execução ociosas para a segunda thread de cada núcleo.") } else { "" }`
 
+## Apêndice C: regressão simples × múltipla, escala linear × log
+
+Mesmo recorte do §7 (paralela, N ≥ 10⁶): ajuste com p ∈ {1, 2, 4, 6} e validação em 3 e 5
+(entre os núcleos físicos) e em 8 e 12 (SMT). A regressão simples usa só N; a múltipla usa N e p.
+Na escala linear o tempo é a soma dos efeitos; na escala log, o produto.
+
+```{r modelos-alt}
+mod_d <- res %>% filter(Versao == "omp", N >= 1e6)
+mod_cal <- mod_d %>% filter(Threads %in% c(1, 2, 4, 6))
+ajusta <- function(formula, em_log) {
+  m <- lm(formula, mod_cal)
+  prev <- function(x) {
+    y <- predict(m, x)
+    if (em_log) {
+      y <- exp(y)
+    }
+    y
+  }
+  list(m = m, prev = prev)
+}
+alt <- list(
+  "Linear simples: T ~ N"           = ajusta(Tempo_Execucao ~ N, FALSE),
+  "Linear múltipla: T ~ N + p"      = ajusta(Tempo_Execucao ~ N + Threads, FALSE),
+  "Log simples: log T ~ log N"      = ajusta(log(Tempo_Execucao) ~ log(N), TRUE),
+  "Log múltipla: log T ~ log N + log p" = ajusta(log(Tempo_Execucao) ~ log(N) + log(Threads), TRUE)
+)
+grupo_val <- function(p) {
+  ifelse(p %in% c(3, 5), "3 e 5", ifelse(p %in% c(8, 12), "8 e 12", "ajuste"))
+}
+tab_alt <- bind_rows(lapply(names(alt), function(k) {
+  x <- mod_d %>% mutate(prev = alt[[k]]$prev(mod_d), erro = abs(100 * (Tempo_Execucao / prev - 1)),
+                        Grupo = grupo_val(Threads))
+  x %>% filter(Grupo != "ajuste") %>% group_by(Grupo) %>%
+    summarise(erro = sprintf("%.0f ± %.0f", mean(erro), sd(erro)), .groups = "drop") %>%
+    mutate(Modelo = k, R2 = format(round(summary(alt[[k]]$m)$r.squared, 3), nsmall = 3),
+           negativas = sum(x$prev < 0))
+}))
+knitr::kable(tab_alt %>% pivot_wider(names_from = Grupo, values_from = erro) %>%
+               select(Modelo, R2, `3 e 5`, `8 e 12`, negativas),
+             col.names = c("Modelo", "R² (ajuste)", "Erro em 3 e 5 (%, média ± DP)",
+                           "Erro em 8 e 12 (%, média ± DP)", "Previsões negativas"))
+
+grade <- expand.grid(N = max(mod_d$N), Threads = 1:max(mod_d$Threads))
+curvas <- bind_rows(lapply(names(alt), function(k) {
+  mutate(grade, Modelo = k, prev = alt[[k]]$prev(grade))
+}))
+obs <- mod_d %>% filter(N == max(N)) %>% group_by(Threads) %>%
+  summarise(media = mean(Tempo_Execucao), ic = qt(.975, n() - 1) * sd(Tempo_Execucao) / sqrt(n()), .groups = "drop")
+p_alt <- ggplot(curvas, aes(Threads, prev, colour = Modelo)) +
+  geom_hline(yintercept = 0, colour = "grey60") +
+  geom_line(linewidth = .8) +
+  geom_errorbar(data = obs, aes(Threads, ymin = media - ic, ymax = media + ic), inherit.aes = FALSE, width = .3) +
+  geom_point(data = obs, aes(Threads, media), inherit.aes = FALSE, size = 1.8) +
+  scale_colour_manual(values = setNames(c("#9aa0a6", "#eb6834", "#86b6ef", "#184f95"), names(alt)), breaks = names(alt)) +
+  scale_x_continuous(breaks = c(1:6, 8, 12), limits = c(0, max(mod_d$Threads) + .5)) +
+  expand_limits(y = 0) +
+  labs(x = "Threads (p)", y = "Tempo (s)", colour = NULL,
+       caption = paste0("N = ", format(max(mod_d$N), big.mark = "."),
+                        ". Pontos: média observada com IC95%; linhas: previsão de cada modelo.")) +
+  theme(legend.position = "bottom") + guides(colour = guide_legend(ncol = 2))
+p_alt; salva(p_alt, "modelos.png")
+curto <- c("Linear, só $N$", "Linear, $N$ e $p$", "Log, só $N$", "Log, $N$ e $p$")
+tab_tex <- tab_alt %>% mutate(erro = sub(" ± ", "$\\pm$", erro, fixed = TRUE)) %>%
+  pivot_wider(names_from = Grupo, values_from = erro) %>% mutate(Modelo = curto[match(Modelo, names(alt))])
+writeLines(c("\\begin{tabular}{@{}lrrr@{}}", "\\toprule",
+             "Modelo & 3 e 5 & 8 e 12 & $T<0$ \\\\", "\\midrule",
+             with(tab_tex, paste0(Modelo, " & ", `3 e 5`, " & ", `8 e 12`, " & ", negativas, " \\\\")),
+             "\\bottomrule", "\\end{tabular}"), "docs/figuras/tab_modelos.tex")
+```
+
+Sem p, os dois modelos simples preveem o mesmo tempo para 1 e 12 *threads*. Na escala linear,
+cada *thread* desconta o mesmo tempo para qualquer N, o que leva a previsões negativas. Na escala log,
+o efeito de p multiplica o tempo, como em T ≈ k·N/p, e só a regressão múltipla em log acompanha os
+dados entre os núcleos físicos. Nenhum dos quatro prevê o SMT.
+
 ## Números e tabelas para o relatório e os slides
 
 ```{r exporta}

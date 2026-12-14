@@ -302,6 +302,19 @@
   \end{tabular}
 \end{frame}
 
+\begin{frame}{Modelos: simples × múltipla, linear × log}{Ajuste com $p\in\{1,2,4,6\}$ e $N\geq10^6$; erro na validação (\%, média $\pm$ DP)}
+  \begin{columns}[T, onlytextwidth]
+    \column{0.56\textwidth}
+      \includegraphics[width=\linewidth]{modelos.png}
+    \column{0.42\textwidth}
+      \scriptsize
+      \input{../figuras/tab_modelos.tex}
+
+      \vspace{0.8em}
+      \footnotesize Sem $p$, 1 e 12 \textit{threads} dão o mesmo tempo. Na escala linear, cada \textit{thread} desconta o mesmo tempo para qualquer $N$ e a previsão fica negativa. Só a múltipla em log acompanha os núcleos físicos; nenhuma prevê o SMT.
+  \end{columns}
+\end{frame}
+
 \begin{frame}{Comparação de sementes}{Um ponto por execução; cada execução tem a sua semente}
   \centering
   \includegraphics[height=0.55\textheight]{sementes.png}\\

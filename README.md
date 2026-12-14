@@ -25,7 +25,7 @@ make tarball                # versiona dados novos, gera tudo, confere os hashes
 ```
 
 Medir na tomada, com o governor em `performance` e a máquina ociosa. Uma sessão isolada: `make run SESSAO=k`.
-Os dados medidos já estão no repositório, e `make run` não refaz uma sessão existente: para medir de novo, use um clone e apague antes `dados/S*` e `dados/fedora`.
+Os dados medidos já estão no repositório, e `make run` não refaz uma sessão existente: para medir de novo, usar um clone e apagar antes `dados/S*` e `dados/fedora`.
 
 ## Sessões e máquinas
 

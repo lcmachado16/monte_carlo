@@ -173,7 +173,7 @@ qui <- sapply(c("X", "Y"), function(v) chisq.test(table(cut(pts[[v]], seq(-1, 1,
                                                             include.lowest = TRUE)))$p.value)
 ```
 
-`r if (file.exists("dados/pontos.csv")) paste0("Teste χ² de uniformidade (", classes, " classes): p = ", round(qui[["X"]], 3), " para x e ", round(qui[["Y"]], 3), " para y. Com um único sorteio, p abaixo de 0,05 aparece em 1 de cada 20 casos; a verificação que reúne todas as execuções é a do z (seção 5). Esta execução dá π̂ = ", format(round(4 * mean(pts$Dentro), 4), nsmall = 4), ", a ", round((4 * mean(pts$Dentro) - pi) / sqrt(pi * (4 - pi) / nrow(pts)), 1), " σ de π: com 10⁴ pontos, só a primeira casa decimal é confiável.") else "Sem dados/pontos.csv: rode make pontos para os gráficos dos pontos."`
+`r if (file.exists("dados/pontos.csv")) paste0("Teste χ² de uniformidade (", classes, " classes): p = ", round(qui[["X"]], 3), " para x e ", round(qui[["Y"]], 3), " para y. Com um único sorteio, p abaixo de 0,05 aparece em 1 de cada 20 casos; a verificação que reúne todas as execuções é a do z (seção 5). Esta execução dá π̂ = ", format(round(4 * mean(pts$Dentro), 4), nsmall = 4), ", a ", round((4 * mean(pts$Dentro) - pi) / sqrt(pi * (4 - pi) / nrow(pts)), 1), " σ de π: com 10⁴ pontos, só a primeira casa decimal é confiável.") else "Sem dados/pontos.csv: os gráficos dos pontos exigem make pontos."`
 
 ## 5. Precisão de π̂
 

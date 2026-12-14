@@ -23,7 +23,7 @@
 \renewcommand{\shortauthors}{Machado}
 
 \begin{abstract}
-Medimos o tempo de uma simulação de Monte Carlo que estima $\pi$, em C++,
+Mediu-se o tempo de uma simulação de Monte Carlo que estima $\pi$, em C++,
 nas versões sequencial e paralela (OpenMP), num processador de \nucleos{}
 núcleos e \logicas{} \textit{threads}. Um fatorial completo com cinco
 tamanhos de amostra ($10^4$ a $10^8$ pontos), nove configurações e dez
@@ -309,14 +309,14 @@ controladas.
 
 \section{Conclusões e recomendações}
 \begin{itemize}
-  \item Abaixo de \Ncompensa{} pontos, use a versão sequencial.
-  \item Para $N$ grande, ocupe todos os núcleos por igual: \logicas{}
+  \item Abaixo de \Ncompensa{} pontos, a versão sequencial é a mais rápida.
+  \item Para $N$ grande, recomenda-se ocupar todos os núcleos por igual: \logicas{}
   \textit{threads} dão $S=$~\Sdoze{} com $10^8$ pontos e \nucleos{} dão \Snuc{}.
-  \item Evite um número de \textit{threads} entre os núcleos físicos e as
+  \item Deve-se evitar um número de \textit{threads} entre os núcleos físicos e as
   \textit{threads} lógicas (8 rendem menos que 6). A alternativa é uma divisão
   dinâmica (\texttt{schedule(dynamic)} ou \texttt{guided}), não avaliada aqui.
 \ifdefined\nPares
-  \item Meça no ambiente de uso: entre as duas máquinas mudaram o tempo da
+  \item Recomenda-se medir no ambiente de uso: entre as duas máquinas mudaram o tempo da
   sequencial, o custo do OpenMP e o ganho do SMT.
 \fi
 \end{itemize}

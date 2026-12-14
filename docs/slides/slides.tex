@@ -227,11 +227,11 @@
 
 \begin{frame}{Conclusões e recomendações}
   \begin{itemize}
-    \item (c) confirmada: abaixo de \Ncompensa{} pontos, use a versão sequencial
+    \item (c) confirmada: abaixo de \Ncompensa{} pontos, a sequencial é mais rápida
     \item (a) confirmada, com um efeito não previsto: 8 \textit{threads} perdem para 6 (provável \textbf{desbalanceamento})
     \item (b) em aberto: frequência precisa ser medida durante a execução
     \item Para $N$ grande: todos os núcleos por igual, \logicas{} \textit{threads} ($S=$~\Sdoze)
-    \ifdefined\nPares\item O ambiente pesa tanto quanto as \textit{threads}: meça no ambiente de uso\fi
+    \ifdefined\nPares\item O ambiente pesa tanto quanto as \textit{threads}: medir no ambiente de uso\fi
   \end{itemize}
 \end{frame}
 
@@ -245,7 +245,7 @@
         \item Sem versão sequencial; máquina carregada
       \end{itemize}
     \column{0.48\textwidth}
-      \textbf{O que aprendi}
+      \textbf{Aprendizados}
       \begin{itemize}\small
         \item Validar a saída antes de medir o tempo
         \item Repetições seguidas não são réplicas

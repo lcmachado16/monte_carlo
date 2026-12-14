@@ -14,7 +14,7 @@ SCRIPT_SHELL   = scripts/executor.sh
 MAQUINA       ?= $(shell hostname -s)
 PRINCIPAL     ?= debian
 # Sessoes do make sessoes: quantas e o intervalo entre elas (min); o comando fica em ambiente.txt
-INTERVALO_EM_MINUTOS ?= 40
+INTERVALO_EM_MINUTOS ?= 5
 NUMERO_DE_SESSOES    ?= 3
 COMANDO       ?= $(strip make $(MAKECMDGOALS) $(MAKEOVERRIDES))
 SESSAO        ?= 1

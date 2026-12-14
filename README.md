@@ -53,6 +53,5 @@ for k in 1 2 3; do [ $k -gt 1 ] && sleep 240; make run SESSAO=$k; done; make pon
 | `analise.Rmd` | análise literal |
 | `figuras/` | gerada por `make`: figuras, números e tabelas |
 | `relatorio/`, `slides/` | relatório (ACM) e apresentação |
-| `historico/entrega02/` | arquivos Org e PDFs da etapa 2 |
 
 Uso direto: `./bin/monte_carlo <N> <Threads> <Repeticao> <Semente> [pontos.csv]`. A sequencial, `bin/monte_carlo_seq`, só aceita 1 thread. `make clean` não apaga `dados/`; `make distclean` apaga.

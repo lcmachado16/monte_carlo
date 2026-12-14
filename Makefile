@@ -13,8 +13,9 @@ SCRIPT_SHELL   = scripts/executor.sh
 # A analise principal usa dados/$(PRINCIPAL)/; as outras maquinas entram no apendice B.
 MAQUINA       ?= $(shell hostname -s)
 PRINCIPAL     ?= debian
-# Intervalo entre sessoes (min) e comando registrado em ambiente.txt
-INTERVALO     ?= 40
+# Sessoes do make sessoes: quantas e o intervalo entre elas (min); o comando fica em ambiente.txt
+INTERVALO_EM_MINUTOS ?= 40
+NUMERO_DE_SESSOES    ?= 3
 COMANDO       ?= $(strip make $(MAKECMDGOALS) $(MAKEOVERRIDES))
 SESSAO        ?= 1
 DIR_SESSAO     = dados/$(MAQUINA)/S$(SESSAO)
@@ -57,9 +58,9 @@ rerun:
 	@if [ -f $(OUTPUT_CSV) ]; then mv $(OUTPUT_CSV) $(OUTPUT_CSV).anterior; echo "Anterior salvo em $(OUTPUT_CSV).anterior"; fi
 	$(MAKE) $(OUTPUT_CSV)
 
-# As tres sessoes, espacadas: make sessoes INTERVALO=40
+# Sessoes espacadas: make sessoes INTERVALO_EM_MINUTOS=40 NUMERO_DE_SESSOES=3
 sessoes:
-	INTERVALO=$(INTERVALO) COMANDO="$(COMANDO)" bash scripts/mede_sessoes.sh
+	INTERVALO_EM_MINUTOS=$(INTERVALO_EM_MINUTOS) NUMERO_DE_SESSOES=$(NUMERO_DE_SESSOES) COMANDO="$(COMANDO)" bash scripts/mede_sessoes.sh
 
 # Pontos de uma execucao pequena, para os graficos (nao entra na analise de tempo)
 PONTOS_CSV = dados/pontos.csv

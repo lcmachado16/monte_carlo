@@ -460,9 +460,8 @@ núcleos físicos e não extrapola para o SMT, coerente com o desbalanceamento d
 
 ## 10. Uso de ferramentas de IA (requisito 5.3)
 
-Claude (Anthropic): Sonnet 5.5 na Etapa 2 e Opus 5.5 na Etapa 3, passo a passo, sem acesso à máquina
-de medição. Um rascunho inicial de relatório e slides feito com o ChatGPT (OpenAI) foi substituído. Cada mudança veio como um commit revisado e aplicado pelo autor, que rodou as medições, conferiu
-os gráficos e revisou a interpretação. Detalhes no relatório, seção de uso de IA.
+Claude (Anthropic) e ChatGPT (OpenAI), passo a passo, sem acesso à máquina de medição. Cada mudança foi
+revisada pelo autor, que fez as medições. Detalhes no relatório.
 
 ## Apêndice A: comparação de sementes
 

@@ -343,32 +343,17 @@ mesmas sementes, deu o mesmo $M$ em \mIguais{} das \nPares{} execuções
 \section{Uso de inteligência artificial}
 \begin{sloppypar}
 \begin{enumerate}
-  \item \emph{Agente:} Claude (Anthropic), modelos Sonnet~5.5 na Etapa~2 e
-  Opus~5.5 na Etapa~3, pelo aplicativo Claude, com execução de comandos num
-  ambiente isolado, sem acesso à máquina de medição. Um rascunho inicial de
-  relatório e slides feito com o ChatGPT (OpenAI) serviu de ponto de partida e
-  foi substituído.
-  \item \emph{Condições:} passo a passo. Cada mudança veio como um
-  \textit{commit} separado, aplicado pelo autor só depois de revisado.
-  \item \emph{Dados fornecidos:} enunciado, entregas das Etapas~1 e~2
-  (código, cadernos e PDFs), modelos \LaTeX{} da ACM e do INF e o caderno
-  renderizado com uma sessão de teste.
-  \item \emph{Metodologia:} o autor definia o próximo passo; o agente propunha
-  o \textit{commit} e o testava com $N$ reduzido; o autor revisava a diferença,
-  aplicava e rodava na sua máquina. Foram rejeitados, entre outros, uma
-  primeira versão completa da Etapa~3 (refeita em \textit{commits} pequenos),
-  os arquivos Org, um teste automático julgado desnecessário e eixos em escala
-  logarítmica onde não eram necessários.
-  \item \emph{Verificação:} as verificações do caderno (plano contra
-  resultados, $z\sim\mathcal{N}(0,1)$, histogramas da saída), a conferência de
-  que as versões sequencial e paralela com uma \textit{thread} dão o mesmo $M$,
-  e a revisão pelo autor de cada \textit{commit}, dos gráficos e da
-  interpretação.
-  \item \emph{Produzido com auxílio da IA:} as mudanças de código da Etapa~3
-  (registro dos pontos, versão sequencial, plano por sessões, executor,
-  \textit{tarball}), as seções de análise do caderno, o modelo e os rascunhos
-  deste relatório e dos slides, revisados pelo autor. As medições foram feitas
-  pelo autor.
+  \item \emph{Agentes:} Claude (Anthropic) e ChatGPT (OpenAI).
+  \item \emph{Condições:} passo a passo, sem acesso à máquina de medição.
+  \item \emph{Dados fornecidos:} enunciado, entregas anteriores, modelos
+  \LaTeX{} e resultados da análise.
+  \item \emph{Metodologia:} o agente propunha cada mudança; o autor revisava,
+  testava e decidia se entrava, com ou sem edição.
+  \item \emph{Verificação:} verificações automáticas do caderno e revisão do
+  código, dos gráficos e do texto pelo autor.
+  \item \emph{Produzido com auxílio da IA:} partes do código de coleta e de
+  análise e rascunhos do relatório e dos slides. As medições foram feitas pelo
+  autor.
 \end{enumerate}
 \end{sloppypar}
 

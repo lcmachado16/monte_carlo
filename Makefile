@@ -13,6 +13,9 @@ SCRIPT_SHELL   = scripts/executor.sh
 # A analise principal usa dados/$(PRINCIPAL)/; as outras maquinas entram no apendice B.
 MAQUINA       ?= $(shell hostname -s)
 PRINCIPAL     ?= debian
+# Intervalo entre sessoes (min) e comando registrado em ambiente.txt
+INTERVALO     ?= 40
+COMANDO       ?= $(strip make $(MAKECMDGOALS) $(MAKEOVERRIDES))
 SESSAO        ?= 1
 DIR_SESSAO     = dados/$(MAQUINA)/S$(SESSAO)
 INPUT_CSV      = $(DIR_SESSAO)/input_experimentos.csv
@@ -26,7 +29,7 @@ ENTREGA = 03
 AUTOR   = lucas_machado
 TGZ     = $(AUTOR)_$(ENTREGA).tgz
 
-.PHONY: all dirs compile input run rerun pontos analise relatorio slides clean distclean hashes verificar-dados versiona-dados resumo tarball tgz compress
+.PHONY: all dirs compile input run rerun sessoes pontos analise relatorio slides clean distclean hashes verificar-dados versiona-dados resumo tarball tgz compress
 
 all: relatorio slides
 
@@ -45,13 +48,17 @@ $(INPUT_CSV): | $(SCRIPT_R_INPUT) dirs
 input: $(INPUT_CSV)
 
 $(OUTPUT_CSV): | $(TARGET) $(SEQ) $(INPUT_CSV)
-	SESSAO=$(SESSAO) bash $(SCRIPT_SHELL) $(INPUT_CSV) $(OUTPUT_CSV)
+	SESSAO=$(SESSAO) COMANDO="$(COMANDO)" bash $(SCRIPT_SHELL) $(INPUT_CSV) $(OUTPUT_CSV)
 run: $(OUTPUT_CSV)
 	@echo "Sessao $(SESSAO) medida em $$(sed -n 's/^DATA=//p' $(DIR_SESSAO)/ambiente.txt): $(OUTPUT_CSV) (refazer: make rerun SESSAO=$(SESSAO))"
 
 rerun:
 	@if [ -f $(OUTPUT_CSV) ]; then mv $(OUTPUT_CSV) $(OUTPUT_CSV).anterior; echo "Anterior salvo em $(OUTPUT_CSV).anterior"; fi
 	$(MAKE) $(OUTPUT_CSV)
+
+# As tres sessoes, espacadas: make sessoes INTERVALO=40
+sessoes:
+	INTERVALO=$(INTERVALO) COMANDO="$(COMANDO)" bash scripts/mede_sessoes.sh
 
 # Pontos de uma execucao pequena, para os graficos (nao entra na analise de tempo)
 PONTOS_CSV = dados/pontos.csv
@@ -84,7 +91,7 @@ distclean: clean
 	rm -rf dados/
 
 # Manifesto SHA-256, um hash por arquivo: codigo de coleta e dados de todas as sessoes.
-CODIGO_COLETA = src/monte_carlo.cpp scripts/gera_layout.R scripts/executor.sh scripts/registra_ambiente.sh
+CODIGO_COLETA = src/monte_carlo.cpp scripts/gera_layout.R scripts/executor.sh
 SESSOES_MEDIDAS = $(sort $(dir $(wildcard dados/*/S*/output_resultados.csv)))
 ARQUIVOS_SESSAO = input_experimentos.csv output_resultados.csv ambiente.txt lscpu.txt
 ARQUIVOS_HASH = $(CODIGO_COLETA) $(foreach d,$(SESSOES_MEDIDAS),$(addprefix $(d),$(ARQUIVOS_SESSAO))) $(wildcard dados/pontos.csv)

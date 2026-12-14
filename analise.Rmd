@@ -46,9 +46,9 @@ le_amb <- function(k) {
   setNames(sub("^[^=]*=", "", l), sub("=.*$", "", l))
 }
 amb <- lapply(setNames(sessoes, sessoes), le_amb)
-itens <- c("DATA", "CPU_MODELO", "NUCLEOS_FISICOS", "CPUS_LOGICAS", "GOVERNOR", "PERFIL_ENERGIA",
+itens <- c("DATA", "COMANDO", "INTERVALO_MIN", "CPU_MODELO", "NUCLEOS_FISICOS", "CPUS_LOGICAS", "GOVERNOR", "PERFIL_ENERGIA",
            "ENERGIA", "LOADAVG_INICIO", "LOADAVG_FIM", "OMP_ENV", "GIT_COMMIT", "GIT_SUJO")
-knitr::kable(data.frame(Item = itens, sapply(amb, function(a) unname(a[itens])), check.names = FALSE))
+knitr::kable(data.frame(Item = itens, sapply(amb, function(a) { v <- unname(a[itens]); v[is.na(v)] <- "n/d"; v }), check.names = FALSE))
 nuc <- as.integer(amb[[1]][["NUCLEOS_FISICOS"]]); logicas <- as.integer(amb[[1]][["CPUS_LOGICAS"]])
 ```
 
